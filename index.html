@@ -686,6 +686,8 @@ button.dprow{cursor:pointer}
 .tbl.lib td{vertical-align:middle}
 .lib-f{font:inherit;font-size:16px;height:44px;padding:0 10px;border:1.5px solid var(--line-2);border-radius:10px;background:var(--surface);color:var(--ink);width:160px}
 .lib-f.meter{width:96px}
+.d-dances .dmain b{font-size:21px;line-height:1.25}
+.d-dances .dmain small{font-size:15px}
 .d-q{width:100%;max-width:620px}
 .dance-info{display:block;font-size:14px;font-weight:400;color:var(--muted)}
 .tbl.lib .nsongs{margin-left:0}
@@ -1635,7 +1637,7 @@ function songsInner(lid, did){
   if (!l) return `<h2>Хорото е изтрито</h2><div class="actions"><span class="sp"></span><button type="button" class="btn ghost" data-act="close">Затвори</button></div>`;
   const g = dn && S.groups[dn.groupId], list = songsOf(l), mng = !g && canSongs(), up = mng && !!ASX, mine = UP.lid === lid;
   let sub;
-  if (g) { const last = lastPlayed(dn); sub = `Група „${esc(g.name)}“, ${last ? `последно играно ${esc(fmtShort(last))}` : 'още не е играно'}`; }
+  if (g) { const last = lastPlayed(dn); sub = AUTH === 'dancer' ? `Група „${esc(g.name)}“` : `Група „${esc(g.name)}“, ${last ? `последно играно ${esc(fmtShort(last))}` : 'още не е играно'}`; }
   else if (mng) sub = 'Песните се виждат във всички групи, в които е хорото.';
   else { const gs = linksOf(lid).map(d => S.groups[d.groupId].name).sort((a, b) => a.localeCompare(b, 'bg')); sub = gs.length ? `В групите: ${esc(gs.join(', '))}` : 'Още не е добавено в група'; }
   const at = `data-l="${esc(lid)}" data-x="${esc(g ? did : '')}"`;
@@ -4435,8 +4437,8 @@ function vDDances(m){
   if (!ds.length) return h + '<div class="empty"><h2>Още няма хора</h2><p>Ръководителят ще добави хората на групата.</p></div>';
   const q = normName(DR.q || ''), key = dn => libKeyText({ ...(libOf(dn) || {}), name: dn.name }), hits = ds.filter(dn => key(dn).includes(q)).length;
   h += `<input type="search" class="lib-q d-q" placeholder="Търси хоро, област или размер…" autocomplete="off" enterkeyhint="search" aria-label="Търси хоро, област или размер" value="${esc(DR.q || '')}"><p class="lib-none muted" ${hits ? 'hidden' : ''}>Няма такова хоро.</p>`;
-  return h + `<ul class="dlist d-dances" ${hits ? '' : 'hidden'}>${ds.map(dn => { const n = songsOf(libOf(dn) || dn).length, last = lastPlayed(dn);
-    return `<li data-name="${esc(key(dn))}" ${key(dn).includes(q) ? '' : 'hidden'}><button type="button" class="dprow" data-act="dplay" data-x="${esc(dn.id)}"><span class="dmain"><b>${esc(dn.name)}</b>${libInfo(libOf(dn)) ? `<small>${esc(libInfo(libOf(dn)))}</small><br>` : ''}<small>${last ? 'последно играно ' + esc(fmtShort(last)) : 'още не е играно'}</small></span><span class="chipx${n ? ' card' : ''}">${n ? (n === 1 ? '1 песен' : n + ' песни') : 'без песен'}</span></button></li>`; }).join('')}</ul>`;
+  return h + `<ul class="dlist d-dances" ${hits ? '' : 'hidden'}>${ds.map(dn => { const n = songsOf(libOf(dn) || dn).length;
+    return `<li data-name="${esc(key(dn))}" ${key(dn).includes(q) ? '' : 'hidden'}><button type="button" class="dprow" data-act="dplay" data-x="${esc(dn.id)}"><span class="dmain"><b>${esc(dn.name)}</b>${libInfo(libOf(dn)) ? `<small>${esc(libInfo(libOf(dn)))}</small>` : ''}</span><span class="chipx${n ? ' card' : ''}">${n ? (n === 1 ? '1 песен' : n + ' песни') : 'без песен'}</span></button></li>`; }).join('')}</ul>`;
 }
 function dJoinSheet(eid){
   const e = S.events[eid]; if (!e) return;
