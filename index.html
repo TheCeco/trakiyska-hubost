@@ -663,6 +663,9 @@ button.dprow{cursor:pointer}
 .lib-q{font:inherit;font-size:17px;height:48px;padding:0 14px;border:1.5px solid var(--line-2);border-radius:11px;background:var(--surface);color:var(--ink);width:min(420px,100%);margin:0 0 14px;display:block}
 .tbl.lib .name-btn{min-height:52px;font-size:18px}
 .tbl.lib td{vertical-align:middle}
+.lib-f{font:inherit;font-size:16px;height:44px;padding:0 10px;border:1.5px solid var(--line-2);border-radius:10px;background:var(--surface);color:var(--ink);width:160px}
+.lib-f.meter{width:96px}
+.dance-info{display:block;font-size:14px;font-weight:400;color:var(--muted)}
 .tbl.lib .nsongs{margin-left:0}
 .lib-none{margin:12px 2px}
 .head-btns{display:flex;flex-wrap:wrap;gap:10px}
@@ -1467,6 +1470,14 @@ function vDances(){
 }
 
 /* Библиотеката: всички хора на клуба, песните им и в кои групи са. */
+/* Област и размер на хорото: пазят се в библиотеката и важат за всички групи. Предложенията са за бързо избиране, може и друга стойност. */
+const REGIONS = ['Тракийска', 'Северняшка', 'Добруджанска', 'Шопска', 'Пиринска', 'Родопска', 'Странджанска', 'Македонска'];
+const METERS = ['2/4', '3/4', '5/8', '5/16', '6/8', '7/8', '7/16', '8/16', '9/8', '9/16', '10/16', '11/8', '11/16', '12/16', '13/16', '15/16'];
+const cleanRegion = v => { const t = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40); return t ? t.charAt(0).toLocaleUpperCase('bg') + t.slice(1) : ''; };
+const cleanMeter = v => String(v || '').trim().replace(/\s*[\/\\:]\s*/g, '/').replace(/\s+/g, ' ').slice(0, 20);
+const libInfo = l => [l && l.region, l && l.meter].filter(Boolean).join(' · ');
+const infoLists = () => { const u = (base, k) => [...new Set(base.concat(Object.values(S.lib).map(l => l && l[k]).filter(Boolean)))].map(v => `<option value="${esc(v)}">`).join(''); return `<datalist id="dl-region">${u(REGIONS, 'region')}</datalist><datalist id="dl-meter">${u(METERS, 'meter')}</datalist>`; };
+const libKeyText = l => normName([l.name, l.region, l.meter].filter(Boolean).join(' '));
 function vLib(){
   const lib = libList(), multi = scope() === 'all';
   let h = `<div class="crumb"><button type="button" class="back" data-act="nav" data-to="dances">‹ Хора</button></div>
@@ -1474,12 +1485,12 @@ function vLib(){
   <p class="lib-intro">Тук се управляват хората на клуба: добавяне, имена, песни и в кои групи е всяко хоро. Натисни хоро, за да качиш песни или да избереш групите му. В групите хората само се пускат.</p>`;
   if (!lib.length) return h + `<div class="empty"><h2>Библиотеката е празна</h2><p>Добави хората, които клубът играе, по едно на ред. После ги избирай за всяка група.</p></div>`;
   { const od = lib.reduce((a, l) => a + oldSongsOf(l).length, 0); if (od && isAdmin()) h += `<p class="notice">${od === 1 ? '1 песен чака' : od + ' песни чакат'} прехвърляне от старото приложение. <button type="button" class="linkish" data-act="imp-open">Внеси песните</button></p>`; }
-  h += `<input type="search" class="lib-q" placeholder="Търси хоро…" autocomplete="off" aria-label="Търси хоро">
-  <div class="tbl-wrap"><table class="tbl lib"><thead><tr><th>Хоро</th><th class="num">Песни</th><th>В групите</th></tr></thead><tbody>` +
+  h += `<input type="search" class="lib-q" placeholder="Търси по име, област или размер…" autocomplete="off" aria-label="Търси по име, област или размер">
+  <div class="tbl-wrap"><table class="tbl lib"><thead><tr><th>Хоро</th><th>Област</th><th>Размер</th><th class="num">Песни</th><th>В групите</th></tr></thead><tbody>` +
     lib.map(l => {
       const gs = linksOf(l.id).map(d => S.groups[d.groupId]).sort(byName), n = songsOf(l).length;
-      return `<tr data-name="${esc(normName(l.name))}"><td><button type="button" class="name-btn" data-act="lib-open" data-l="${esc(l.id)}">${esc(l.name)}</button>${multi && (l.club || 'admin') !== 'admin' ? ` <small class="muted">${esc(clubName(l.club))}</small>` : ''}</td><td class="num">${n ? `<span class="nsongs">${ICON_NOTE}${n}</span>` : '<span class="muted">—</span>'}</td><td>${gs.length ? esc(gs.map(g => g.name).join(', ')) : '<span class="muted">Не е в група</span>'}</td></tr>`;
-    }).join('') + `</tbody></table></div><p class="lib-none muted" hidden>Няма хоро с това име.</p>`;
+      return `<tr data-name="${esc(libKeyText(l))}"><td><button type="button" class="name-btn" data-act="lib-open" data-l="${esc(l.id)}">${esc(l.name)}</button>${multi && (l.club || 'admin') !== 'admin' ? ` <small class="muted">${esc(clubName(l.club))}</small>` : ''}</td>${['region', 'meter'].map(k => canSongs() ? `<td><input class="lib-f ${k}" data-libf="${k}" data-l="${esc(l.id)}" list="dl-${k}" maxlength="${k === 'region' ? 40 : 20}" autocomplete="off" value="${esc(l[k] || '')}" placeholder="—" aria-label="${k === 'region' ? 'Област' : 'Размер'} на ${esc(l.name)}"></td>` : `<td>${l[k] ? esc(l[k]) : '<span class="muted">—</span>'}</td>`).join('')}<td class="num">${n ? `<span class="nsongs">${ICON_NOTE}${n}</span>` : '<span class="muted">—</span>'}</td><td>${gs.length ? esc(gs.map(g => g.name).join(', ')) : '<span class="muted">Не е в група</span>'}</td></tr>`;
+    }).join('') + `</tbody></table></div><p class="lib-none muted" hidden>Няма такова хоро.</p>` + infoLists();
   return h;
 }
 
@@ -1509,7 +1520,7 @@ function vDGroup(){
     ds.map(dn => {
       const last = lastPlayed(dn);
       return `<tr>
-        <td class="c-dname"><button type="button" class="name-btn" data-act="dplay" data-x="${dn.id}">${esc(dn.name)}${nSongs(libOf(dn) || dn)}</button></td>
+        <td class="c-dname"><button type="button" class="name-btn" data-act="dplay" data-x="${dn.id}">${esc(dn.name)}${nSongs(libOf(dn) || dn)}</button>${libInfo(libOf(dn)) ? `<small class="dance-info">${esc(libInfo(libOf(dn)))}</small>` : ''}</td>
         <td class="c-last">${last ? `${esc(fmtShort(last))}<small>${ago(last)}</small>` : '<span class="muted">Не е играно</span>'}</td>` +
         dates.map(d => {
           const on = played(dn, d), lock = !on && (isCancelled(g, d) || d > k);
@@ -1559,6 +1570,8 @@ function libEditSheet(lid, did){
   openSheet(`<form data-form="lib" data-l="${esc(lid)}" data-x="${esc(did || '')}" novalidate>
     <h2>Хоро</h2><p class="sub">${gs.length > 1 ? `Името се сменя във всичките ${gs.length} групи.` : 'Името е общо за всички групи.'}</p>
     <label class="field"><span>Име</span><input name="name" maxlength="80" autocomplete="off" value="${esc(l.name)}"></label>
+    <label class="field"><span>Област <i>(по желание)</i></span><input name="region" list="dl-region" maxlength="40" autocomplete="off" value="${esc(l.region || '')}" placeholder="Тракийска"></label>
+    <label class="field"><span>Размер <i>(по желание)</i></span><input name="meter" list="dl-meter" maxlength="20" autocomplete="off" value="${esc(l.meter || '')}" placeholder="7/8"></label>${document.getElementById('dl-region') ? '' : infoLists()}
     <p class="form-err" role="alert" hidden></p>
     <div class="actions"><button type="button" class="btn danger-ghost" data-act="lib-del" data-l="${esc(lid)}">Изтрий от библиотеката</button><span class="sp"></span><button type="button" class="btn ghost" data-act="songs-back" data-l="${esc(lid)}" data-x="${esc(did || '')}">Назад</button><button type="submit" class="btn primary">Запази</button></div>
   </form>`);
@@ -1604,7 +1617,7 @@ function songsInner(lid, did){
   else if (mng) sub = 'Песните се виждат във всички групи, в които е хорото.';
   else { const gs = linksOf(lid).map(d => S.groups[d.groupId].name).sort((a, b) => a.localeCompare(b, 'bg')); sub = gs.length ? `В групите: ${esc(gs.join(', '))}` : 'Още не е добавено в група'; }
   const at = `data-l="${esc(lid)}" data-x="${esc(g ? did : '')}"`;
-  let h = `<h2>${esc(l.name)}</h2><p class="sub">${sub}</p>`;
+  let h = `<h2>${esc(l.name)}</h2>${libInfo(l) ? `<p class="sub"><b>${esc(libInfo(l))}</b></p>` : ''}<p class="sub">${sub}</p>`;
   if (list.length) {
     h += '<ul class="song-list">' + list.map(x => {
       const on = P.sid === x.id, pl = on && !A.paused && !A.ended;
@@ -1623,7 +1636,7 @@ function songsInner(lid, did){
   if (mine && UP.errs.length) h += UP.errs.map(e => `<p class="form-err">${esc(e)}</p>`).join('');
   { const od = oldSongsOf(l).length; if (od) h += `<p class="fine">${od === 1 ? '1 песен чака' : od + ' песни чакат'} прехвърляне от старото приложение.${isAdmin() ? ' Внася се от Профил → „Внеси от старото приложение“.' : ''}</p>`; }
   if (up && usage && usage.maxBytes) h += `<p class="fine">Място за песни: заети ${fmtMB(usage.bytes)} от ${fmtMB(usage.maxBytes)}.</p>`;
-  h += `<div class="actions">${mng ? `<button type="button" class="btn ghost" data-act="lib-edit" ${at}>Име и изтриване</button>` : ''}<span class="sp"></span><button type="button" class="btn ghost" data-act="close">Затвори</button>${up ? `<label class="btn primary${UP.busy ? ' is-busy' : ''}"><input type="file" class="vh" accept="${SONG_ACCEPT}" multiple data-songfile="${esc(lid)}" data-nofocus${UP.busy ? ' disabled' : ''}>Качи песни</label>` : ''}</div>`;
+  h += `<div class="actions">${mng ? `<button type="button" class="btn ghost" data-act="lib-edit" ${at}>Име, област и размер</button>` : ''}<span class="sp"></span><button type="button" class="btn ghost" data-act="close">Затвори</button>${up ? `<label class="btn primary${UP.busy ? ' is-busy' : ''}"><input type="file" class="vh" accept="${SONG_ACCEPT}" multiple data-songfile="${esc(lid)}" data-nofocus${UP.busy ? ' disabled' : ''}>Качи песни</label>` : ''}</div>`;
   return h;
 }
 function refreshSongs(){
@@ -3512,6 +3525,7 @@ const FORMS = {
     if (!name) return formErr(f, 'Напиши име на хорото.');
     const ex = findLib(l.club, name, lid); if (ex) return formErr(f, `В библиотеката вече има „${ex.name}“.`);
     l.name = name;
+    { const fd = new FormData(f), rg = cleanRegion(fd.get('region')), mt = cleanMeter(fd.get('meter')); if (rg) l.region = rg; else delete l.region; if (mt) l.meter = mt; else delete l.meter; }
     if (!put('library', lid, l)) return;
     if (P.lid === lid) { P.dname = name; updPl(); }
     songsSheet(lid, did); render(); toast('Хорото е запазено.');
@@ -3962,6 +3976,14 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.matches('input[data-libf]')) {
+    const l = clone(S.lib[t.dataset.l]), k = t.dataset.libf; if (!l || !canSongs()) return;
+    const v = k === 'region' ? cleanRegion(t.value) : cleanMeter(t.value);
+    t.value = v; if ((l[k] || '') === v) return;
+    if (v) l[k] = v; else delete l[k];
+    if (put('library', t.dataset.l, l)) { const tr = t.closest('tr'); if (tr) tr.dataset.name = libKeyText(l); }
+    return;
+  }
   if (t.matches('input[data-impfile]')) { const fl = [...(t.files || [])]; t.value = ''; if (fl.length) impFiles(fl); return; }
   if (t.matches('input[data-songfile]')) { const fl = [...(t.files || [])]; t.value = ''; if (fl.length) uploadSongs(t.dataset.songfile, fl); return; }
   if (t.matches('input[data-act="date"]') && isKey(t.value)) { R.d = t.value; t.blur(); autoFill(R.g, R.d); render(); }
@@ -4172,6 +4194,7 @@ async function impRun(){
         const rows = Object.entries(data.data[c] || {}).filter(([id, d]) => id && d && typeof d === 'object').map(([id, d0]) => {
           const d = clone(d0);
           if (c === 'profiles') delete d.passHash;
+          if (c === 'library') { const cur = S.lib[id]; if (cur) for (const k of ['region', 'meter']) if (!d[k] && cur[k]) d[k] = cur[k]; }
           if (c === 'library' && Array.isArray(d.songs)) d.songs = d.songs.filter(Boolean).map(x => moved[x.id] ? { ...moved[x.id] } : { ...x, old: true });
           return { id, data: d, updated_at: now };
         });
@@ -4363,7 +4386,7 @@ function vDDances(m){
   let h = `<section class="page-head"><h1>Хора</h1></section><p class="d-sub">${g ? `Хората на група „${esc(g.name)}“. Натисни хоро, за да пуснеш песента му.` : ''}</p>`;
   if (!ds.length) return h + '<div class="empty"><h2>Още няма хора</h2><p>Ръководителят ще добави хората на групата.</p></div>';
   return h + `<ul class="dlist">${ds.map(dn => { const n = songsOf(libOf(dn) || dn).length, last = lastPlayed(dn);
-    return `<li><button type="button" class="dprow" data-act="dplay" data-x="${esc(dn.id)}"><span class="dmain"><b>${esc(dn.name)}</b><small>${last ? 'последно играно ' + esc(fmtShort(last)) : 'още не е играно'}</small></span><span class="chipx${n ? ' card' : ''}">${n ? (n === 1 ? '1 песен' : n + ' песни') : 'без песен'}</span></button></li>`; }).join('')}</ul>`;
+    return `<li><button type="button" class="dprow" data-act="dplay" data-x="${esc(dn.id)}"><span class="dmain"><b>${esc(dn.name)}</b>${libInfo(libOf(dn)) ? `<small>${esc(libInfo(libOf(dn)))}</small><br>` : ''}<small>${last ? 'последно играно ' + esc(fmtShort(last)) : 'още не е играно'}</small></span><span class="chipx${n ? ' card' : ''}">${n ? (n === 1 ? '1 песен' : n + ' песни') : 'без песен'}</span></button></li>`; }).join('')}</ul>`;
 }
 function dJoinSheet(eid){
   const e = S.events[eid]; if (!e) return;
