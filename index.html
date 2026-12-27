@@ -661,6 +661,21 @@ button.dprow{cursor:pointer}
 .theme-seg span{display:flex;align-items:center;justify-content:center;min-height:46px;padding:0 6px;border-radius:10px;font-weight:600;font-size:16px;color:var(--muted)}
 .theme-seg input:checked + span{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line-2)}
 .theme-seg input:focus-visible + span{outline:3px solid var(--focus)}
+.at-legend{list-style:none;display:flex;flex-wrap:wrap;gap:8px 18px;margin:0;padding:0;font-size:15px}
+.at-legend li{display:flex;align-items:center;gap:8px}
+.at-legend .at-tick{width:24px;height:24px;border-radius:7px}
+.at-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:1px;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;max-width:620px;margin:0 0 18px}
+.at-cell{border:0;margin:0;background:var(--surface);color:var(--ink);font:inherit;padding:9px 2px 11px;display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer;box-shadow:0 0 0 1px var(--line)}
+.at-cell.today{background:var(--red-soft)}
+.at-cell:focus-visible{outline-offset:-3px}
+.at-day{display:flex;flex-direction:column;align-items:center;font-size:13px;line-height:1.15;color:var(--muted)}
+.at-day b{font-size:17px;color:var(--ink)}
+.at-tick{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;flex:none}
+.at-tick svg{width:72%;height:72%;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.at-tick.paid{background:#2F7D32;color:#fff}
+.at-tick.due{background:#F5C518;color:#2B2000}
+.at-tick.card{background:#1D5FD1;color:#fff}
+.at-tick.none{color:var(--muted)}
 /* Библиотека с хора. */
 .libtile-wrap{margin-bottom:8px}
 .grow.libtile{background:var(--red-soft);border-color:transparent}
@@ -3839,6 +3854,7 @@ const H = {
   'retry-start': () => startSession(),
   dnav: t => { DR = { v: t.dataset.to }; closeSheet(); render(); window.scrollTo(0, 0); },
   'd-refresh': () => loadDancer(),
+  'd-att': t => toast(t.dataset.t),
   'd-join': t => dJoinSheet(t.dataset.e),
   'd-leave': t => {
     const e = S.events[t.dataset.e]; if (!e) return;
@@ -4305,7 +4321,6 @@ function dNext(){
   const ds = nextDates(g, t, 4, true, false).filter(k => k > t || nowMin() < toMin(g.end || '23:59'));
   return { g, next: ds.find(k => !canc.has(k)) || '', off: ds.filter(k => canc.has(k)) };
 }
-const payTxt = r => r.pay === 'card' ? ['ok', 'С карта'] : r.pay === 'cash' ? ['ok', 'Платено'] : r.pay === 'free' ? ['ok', 'Безплатно'] : ['due', 'Неплатено'];
 function renderDancer(){
   const m = dMe();
   document.body.classList.remove('logged-out');
@@ -4351,16 +4366,35 @@ function vDAtt(m){
   if (ci) h += `<div class="dcard" style="margin-bottom:18px"><h2>Карта</h2><div class="card-status">${cardStatus(ci)}</div></div>`;
   const recs = Object.values(S.att).filter(a => a && isKey(a.date) && a.rec && a.rec[m.id]).sort((a, b) => b.date.localeCompare(a.date));
   if (!recs.length) return h + '<div class="empty"><h2>Още няма присъствия</h2><p>Когато ръководителят те отбележи на репетиция, ще се вижда тук.</p></div>';
-  const ym = new Set(); let cur = '';
-  h += `<p class="muted" style="margin:0 0 6px">Общо ${pl(recs.length, 'присъствие', 'присъствия')}${recs.length ? `, ${pl(recs.filter(a => a.date.slice(0, 7) === k.slice(0, 7)).length, 'този месец', 'този месец')}` : ''}.</p>`;
-  for (const a of recs) {
-    const mk = a.date.slice(0, 7);
-    if (mk !== cur) { if (cur) h += '</ul>'; cur = mk; const [y, mo] = mk.split('-').map(Number); h += `<h2 class="dmonth">${capz(MO[mo - 1])} ${y} <span class="muted">· ${recs.filter(x => x.date.slice(0, 7) === mk).length}</span></h2><ul class="dlist">`; }
-    const r = a.rec[m.id], g = S.groups[a.groupId], [cls, txt] = payTxt(r), off = g && isCancelled(g, a.date);
-    const amt = r.pay === 'cash' ? (r.amt != null ? Number(r.amt) : visitPrice(m, g)) : !r.pay ? visitPrice(m, g) : 0;
-    h += `<li><div class="dprow"><span class="dmain"><b>${esc(fmtDay(a.date))}</b><small>${g ? esc(g.name) : ''}${off ? ', отменена' : ''}</small></span><span class="chipx ${cls}">${txt}${amt && !off ? ' · ' + fmtMoney(amt) : ''}</span></div></li>`;
+  /* Таблица по месеци: дните по график от първото присъствие насам и всички дни, в които е отбелязан. */
+  const g0 = S.groups[m.groupId], by = {}, first = recs[recs.length - 1].date;
+  recs.forEach(a => { (by[a.date] = by[a.date] || []).push(a); });
+  if (g0 && (g0.days || []).length) for (let d = first, i = 0; d <= k && i < 1500; d = addDays(d, 1), i++) if (!by[d] && hasR(g0, d) && !isCancelled(g0, d)) by[d] = [];
+  const months = [...new Set(Object.keys(by).map(d => d.slice(0, 7)))].sort().reverse();
+  h += `<p class="muted" style="margin:0 0 10px">Общо ${pl(recs.length, 'присъствие', 'присъствия')}, този месец ${recs.filter(a => a.date.slice(0, 7) === k.slice(0, 7)).length}.</p>
+  <ul class="at-legend"><li><span class="at-tick paid">${AT_TICK}</span>Платено</li><li><span class="at-tick due">${AT_TICK}</span>Неплатено</li><li><span class="at-tick card">${AT_TICK}</span>С карта</li><li><span class="at-tick none">–</span>Без отметка</li></ul>`;
+  for (const mk of months) {
+    const [y, mo] = mk.split('-').map(Number), n = recs.filter(a => a.date.slice(0, 7) === mk).length;
+    const cells = Object.keys(by).filter(d => d.slice(0, 7) === mk).sort().flatMap(d => (by[d].length ? by[d] : [null]).map(a => {
+      const [cls, txt] = dAttCell(m, a), dd = pkey(d), g = a && S.groups[a.groupId];
+      const tip = `${fmtDay(d)}: ${txt}${g && a.groupId !== m.groupId ? ', ' + g.name : ''}`;
+      return `<button type="button" class="at-cell${d === k ? ' today' : ''}" data-act="d-att" data-t="${esc(tip)}" aria-label="${esc(tip)}"><span class="at-day">${DS[dd.getDay()]}<b>${dd.getDate()}</b></span><span class="at-tick ${cls}">${cls === 'none' ? '–' : AT_TICK}</span></button>`;
+    })).join('');
+    h += `<h2 class="dmonth">${capz(MO[mo - 1])} ${y} <span class="muted">· ${pl(n, 'присъствие', 'присъствия')}</span></h2><div class="at-grid">${cells}</div>`;
   }
-  return h + '</ul>';
+  return h;
+}
+const AT_TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+/* Цвят на отметката: зелено е платено (и безплатна първа репетиция), жълто е неплатено, синьо е с карта. */
+function dAttCell(m, a){
+  if (!a) return ['none', 'няма отметка'];
+  const r = a.rec[m.id], g = S.groups[a.groupId];
+  if (r.pay === 'card') return ['card', 'с карта'];
+  if (r.pay === 'free') return ['paid', 'безплатна репетиция'];
+  const amt = r.pay === 'cash' && r.amt != null ? Number(r.amt) : visitPrice(m, g), mny = amt ? ' ' + fmtMoney(amt) : '';
+  if (r.pay === 'cash') return ['paid', 'платено' + mny];
+  if (g && isCancelled(g, a.date)) return ['none', 'отменена репетиция'];
+  return ['due', 'неплатено' + mny];
 }
 function dPriceLine(e){
   const ms = menusOf(e), its = itemsOf(e), b = [];
