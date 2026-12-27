@@ -1,0 +1,17 @@
+{
+  "name": "Тракийска хубост",
+  "short_name": "Тр. хубост",
+  "description": "Присъствия, карти, събития и песни на фолклорен танцов клуб „Тракийска хубост“.",
+  "lang": "bg",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F2F1EE",
+  "theme_color": "#A32626",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
