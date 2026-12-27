@@ -3799,7 +3799,7 @@ const H = {
   'au-mode': t => { AU = { ...AU, mode: t.dataset.m, step:'phone', showLogin:true }; render(); },
   'au-back': () => { AU = { ...AU, step:'phone' }; render(); },
   'au-show': () => { AU = { ...AU, showLogin:true }; render(); },
-  install: () => doInstall(),
+  install: t => doInstall(t),
   'copy-link': async () => { try { await navigator.clipboard.writeText(location.href.split('#')[0]); toast('Линкът е копиран. Постави го в Safari.'); } catch (e) { toast('Копирай адреса от горната лента.'); } },
   'share-app': async () => {
     const url = appUrl(), text = 'Приложението на „Тракийска хубост“. Отвори линка, натисни „Свали приложението“ и влез с телефонния си номер. На iPhone го отвори в Safari.';
@@ -4392,23 +4392,33 @@ let DEFER_PROMPT = null;
 const isStandalone = () => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isMobile = () => isIOS() || /android/i.test(navigator.userAgent);
-const iosNotSafari = () => isIOS() && /CriOS|FxiOS|EdgiOS|GSA\/|FBAN|FBAV|Instagram|Line\/|Viber|Messenger/i.test(navigator.userAgent);
+const isAndroid = () => /android/i.test(navigator.userAgent);
+/* Вграден браузър на Viber, Messenger и други: там Android не може да инсталира, затова линкът се отваря в Chrome. */
+const androidInApp = () => isAndroid() && /; wv\)|FBAN|FBAV|FB_IAB|Instagram|Viber|Line\//i.test(navigator.userAgent);
+const iosNotSafari = () => isIOS() && /GSA\/|FBAN|FBAV|Instagram|Line\/|Viber|Messenger/i.test(navigator.userAgent);
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); DEFER_PROMPT = e; if (AUTH === 'out') render(); });
 addEventListener('appinstalled', () => { DEFER_PROMPT = null; toast('Приложението е свалено. Отвори го от иконата на телефона.'); if (AUTH === 'out') render(); });
 function installCard(){
   if (isStandalone() || (!isMobile() && !DEFER_PROMPT)) return '';
-  return `<div class="install"><img src="icons/icon-192.png" alt=""><div><h2>Свали приложението</h2><p>Ще го имаш с икона на телефона и ще влизаш с номера си.</p></div><button type="button" class="btn primary" data-act="install">Свали приложението</button></div>`;
+  return `<div class="install"><img src="icons/icon-192.png" alt=""><div><h2>Свали приложението</h2><p>Ще го имаш с икона на телефона и ще влизаш с номера си.</p></div><button type="button" class="btn primary" data-act="install">${isIOS() ? 'Как да го сваля на iPhone' : 'Свали приложението'}</button></div>`;
 }
-async function doInstall(){
+async function doInstall(btn){
+  if (androidInApp()) { location.href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`; return; }
+  /* Chrome подава разрешението за сваляне секунда-две след отварянето: изчакваме го, за да стане с едно натискане. */
+  if (!DEFER_PROMPT && isAndroid()) {
+    if (btn) { btn.disabled = true; btn.textContent = 'Момент…'; }
+    for (let i = 0; i < 40 && !DEFER_PROMPT; i++) await sleep(100);
+    if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = 'Свали приложението'; }
+  }
   if (DEFER_PROMPT) {
     const ev = DEFER_PROMPT; DEFER_PROMPT = null;
     try { ev.prompt(); const ch = await ev.userChoice; if (ch && ch.outcome !== 'accepted') DEFER_PROMPT = ev; } catch (e) {}
     render(); return;
   }
   let body;
-  if (isIOS() && iosNotSafari()) body = `<p>На iPhone приложението се сваля само от <b>Safari</b>. Отвори този линк в Safari и натисни бутона отново.</p><div class="actions"><span class="sp"></span><button type="button" class="btn ghost" data-act="close">Затвори</button><button type="button" class="btn primary" data-act="copy-link">Копирай линка</button></div>`;
-  else if (isIOS()) body = `<ol class="steps"><li>Натисни бутона <b>„Сподели“</b> в Safari (квадратчето със стрелка нагоре).</li><li>Избери <b>„Добави към началния екран“</b>. Ако не го виждаш, плъзни списъка надолу.</li><li>Натисни <b>„Добави“</b>.</li><li>Отвори приложението от новата икона и влез с номера си.</li></ol><div class="actions"><span class="sp"></span><button type="button" class="btn primary" data-act="close">Разбрах</button></div>`;
-  else body = `<ol class="steps"><li>Отвори линка в <b>Chrome</b>.</li><li>Натисни <b>⋮</b> горе вдясно.</li><li>Избери <b>„Инсталиране на приложението“</b> или <b>„Добавяне към началния екран“</b>.</li><li>Отвори приложението от новата икона и влез с номера си.</li></ol><div class="actions"><span class="sp"></span><button type="button" class="btn primary" data-act="close">Разбрах</button></div>`;
+  if (isIOS() && iosNotSafari()) body = `<p>Копирай линка и го отвори в <b>Safari</b>. Там натисни бутона отново.</p><div class="actions"><span class="sp"></span><button type="button" class="btn ghost" data-act="close">Затвори</button><button type="button" class="btn primary" data-act="copy-link">Копирай линка</button></div>`;
+  else if (isIOS()) body = `<ol class="steps"><li>Натисни <b>⋯</b> до адреса и после <b>„Сподели“</b>. Ако виждаш направо квадратче със стрелка нагоре, натисни него.</li><li>Плъзни надолу и избери <b>„Добави към началния екран“</b>.</li><li>Натисни <b>„Добави“</b>.</li></ol><p class="hint">После отвори приложението от новата икона.</p><div class="actions"><span class="sp"></span><button type="button" class="btn primary" data-act="close">Разбрах</button></div>`;
+  else body = `<p>Ако вече имаш иконата на телефона, отвори приложението от нея. Ако я нямаш:</p><ol class="steps"><li>Отвори линка в <b>Chrome</b>.</li><li>Натисни <b>⋮</b> горе вдясно.</li><li>Избери <b>„Инсталиране на приложението“</b> или <b>„Добавяне към началния екран“</b>.</li><li>Отвори приложението от новата икона и влез с номера си.</li></ol><div class="actions"><span class="sp"></span><button type="button" class="btn primary" data-act="close">Разбрах</button></div>`;
   openSheet(`<h2>Свали приложението</h2>${body}`);
 }
 
