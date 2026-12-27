@@ -2286,6 +2286,7 @@ async function signDancer(f, d, pin){
   if (error) { formErr(f, authMsg(error) || 'Грешен ПИН. Опитай пак.'); const i = f.querySelector('[name=pin]'); if (i) { i.value = ''; i.focus(); } return false; }
   await startSession(); return true;
 }
+const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
 function profileSheet(){
   const me = curProfile(); if (!me) return;
   const sc = scope(), ps = profileList();
@@ -2294,6 +2295,7 @@ function profileSheet(){
     ${isAdmin() ? `<fieldset class="field"><legend>Показвай данните на</legend><div class="fam-list scope-list">${opt('admin', ADMIN.name)}${ps.map(p => opt(p.id, p.name)).join('')}${ps.length ? opt('all', 'Всички клубове') : ''}</div></fieldset>
     <div class="card-list"><span class="k">Профили</span>${ps.length ? ps.map(p => `<div class="crow"><span><b>${esc(p.name)}</b> <small class="muted">потребител: ${esc(p.username)}; достъп: ${esc(permSummary(p))}${ACC.profiles[p.id] ? '' : '; <b>без вход: задай парола</b>'}</small></span><button type="button" class="btn ghost small" data-act="edit-profile" data-p="${esc(p.id)}" data-edit>Промени</button></div>`).join('') : '<p class="hint">Още няма други профили. Добави профил за клуба, с който работите заедно.</p>'}</div>
     <div class="below"><button type="button" class="btn ghost" data-act="new-profile" data-edit>+ Нов профил</button> <button type="button" class="btn ghost" data-act="imp-open">Внеси от старото приложение</button></div>` : ''}
+    <div class="card-list"><span class="k">Линк за танцьорите</span><div class="crow"><span style="min-width:0;overflow-wrap:anywhere">${esc(appUrl())}</span><button type="button" class="btn ghost small" data-act="share-app">Изпрати</button></div></div>
     <div class="actions"><button type="button" class="btn danger-ghost" data-act="logout">Изход</button><span class="sp"></span><button type="button" class="btn ghost" data-act="close">Готово</button></div>`);
 }
 function profileForm(id){
@@ -3799,6 +3801,13 @@ const H = {
   'au-show': () => { AU = { ...AU, showLogin:true }; render(); },
   install: () => doInstall(),
   'copy-link': async () => { try { await navigator.clipboard.writeText(location.href.split('#')[0]); toast('Линкът е копиран. Постави го в Safari.'); } catch (e) { toast('Копирай адреса от горната лента.'); } },
+  'share-app': async () => {
+    const url = appUrl(), text = 'Приложението на „Тракийска хубост“. Отвори линка, натисни „Свали приложението“ и влез с телефонния си номер. На iPhone го отвори в Safari.';
+    if (navigator.share && isMobile()) {
+      try { await navigator.share({ title: 'Тракийска хубост', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(text + '\n' + url); toast('Съобщението с линка е копирано. Постави го във Viber или Messenger.'); } catch (e) { toast('Копирай адреса ръчно: ' + url); }
+  },
   'retry-start': () => startSession(),
   dnav: t => { DR = { v: t.dataset.to }; closeSheet(); render(); window.scrollTo(0, 0); },
   'd-refresh': () => loadDancer(),
