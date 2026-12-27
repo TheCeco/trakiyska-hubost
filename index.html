@@ -3856,14 +3856,6 @@ const H = {
   'd-refresh': () => loadDancer(),
   'd-att': t => toast(t.dataset.t),
   'd-join': t => dJoinSheet(t.dataset.e),
-  'd-leave': t => {
-    const e = S.events[t.dataset.e]; if (!e) return;
-    confirmSheet('Отписване', `Ще бъдеш отписан/а от „${e.name}“.`, 'Отпиши ме', async () => {
-      const { error } = await SB.rpc('dancer_leave', { p_eid: t.dataset.e });
-      if (error) return toast(joinErr(error));
-      await loadDancer(true); toast(`Отписан/а си от „${e.name}“.`);
-    });
-  },
   lock: () => { unlocked = false; closeSheet(); render(); toast('Статистиката и историята са заключени.'); },
   'hist-go': t => {
     const kd = t.dataset.kind;
@@ -4416,8 +4408,8 @@ function dEventCard(e, past){
     if (tot > 0) h += `<p style="margin:0 0 8px"><b>${got >= tot ? 'Всичко е платено.' : got > 0 ? `Платено ${fmtMoney(got)} от ${fmtMoney(tot)}.` : `Дължиш ${fmtMoney(tot)}.`}</b></p>`;
   }
   if (open && !p) h += `<div class="actions"><span class="sp"></span><button type="button" class="btn primary" data-act="d-join" data-e="${esc(e.id)}">Запиши се</button></div>`;
-  else if (open && p && !paidAny) h += `<div class="actions"><button type="button" class="btn ghost" data-act="d-leave" data-e="${esc(e.id)}">Отпиши се</button><span class="sp"></span>${menusOf(e) || itemsOf(e).length ? `<button type="button" class="btn primary" data-act="d-join" data-e="${esc(e.id)}">Промени</button>` : ''}</div>`;
-  else if (!past && p && paidAny) h += '<p class="hint" style="margin:0">Имаш плащане за това събитие. За промяна се обърни към ръководителя.</p>';
+  else if (open && p && !paidAny) h += `${menusOf(e) || itemsOf(e).length ? `<div class="actions"><span class="sp"></span><button type="button" class="btn primary" data-act="d-join" data-e="${esc(e.id)}">Промени</button></div>` : ''}<p class="hint" style="margin:10px 0 0">Записан/а си. За отписване се обърни към ръководителя.</p>`;
+  else if (!past && p && paidAny) h += '<p class="hint" style="margin:0">Имаш плащане за това събитие. За промяна или отписване се обърни към ръководителя.</p>';
   else if (!past && !p && !e.signup) h += '<p class="hint" style="margin:0">Записването е при ръководителя.</p>';
   return h + '</article>';
 }
@@ -4445,6 +4437,7 @@ function dJoinSheet(eid){
   else if (!its.length || pFee(e, p) > 0) h += `<p>${pFee(e, p) > 0 ? `Такса: <b>${fmtMoney(pFee(e, p))}</b>` : 'Участието е без такса.'}</p>`;
   if (its.length) h += `<fieldset class="field"><legend>${evType(e) === 'shop' ? 'Какво поръчваш' : 'Покупки'} <i>(брой)</i></legend>${its.map(x => `<label class="field" style="display:flex;align-items:center;gap:12px;margin:0 0 10px"><span style="flex:1">${esc(x.name)} · ${fmtMoney(Number(x.price) || 0)}</span><input class="qty-in" name="q_${esc(x.id)}" type="number" inputmode="numeric" min="0" max="99" step="1" value="${pQ(p, x.id) || ''}" placeholder="0"></label>`).join('')}</fieldset>`;
   h += `<label class="field"><span>Бележка <i>(по желание)</i></span><input name="note" maxlength="80" autocomplete="off" value="${esc(p.note || '')}" placeholder="${its.length ? 'Размер, цвят…' : 'Пожелание…'}"></label>
+    ${dPerson(e) ? '' : '<p class="hint">След като се запишеш, отписването става само през ръководителя.</p>'}
     <p class="form-err" role="alert" hidden></p>
     <div class="actions"><span class="sp"></span><button type="button" class="btn ghost" data-act="close">Отказ</button><button type="submit" class="btn primary">${dPerson(e) ? 'Запази' : 'Запиши ме'}</button></div></form>`;
   openSheet(h);
