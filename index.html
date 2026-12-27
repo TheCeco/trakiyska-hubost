@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#A32626">
 <title>Тракийска хубост</title>
 <meta name="description" content="Приложение на фолклорен танцов клуб „Тракийска хубост“: присъствия, карти, събития и песни.">
 <meta name="theme-color" content="#A32626">
@@ -17,6 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700&family=Sofia+Sans+Extra+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<script>try{var th=localStorage.getItem("th-theme");if(th==="light"||th==="dark")document.documentElement.dataset.theme=th}catch(e){}</script>
 <style>
 :root{
   --bg:#F2F1EE; --surface:#FFFFFF; --ink:#231A21; --muted:#6C6267; --line:#E4E0DB; --line-2:#CFC8C2;
@@ -655,6 +655,12 @@ button.dprow{cursor:pointer}
 .login-st{font-size:15px;color:var(--muted);margin:-4px 0 14px}
 .login-st b{color:var(--ink)}
 .ev-self{font-size:12px;color:var(--muted);font-weight:500;margin-left:6px}
+.theme-seg{display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:4px;background:var(--bg);padding:4px;border-radius:13px}
+.theme-seg label{position:relative;cursor:pointer;min-width:0}
+.theme-seg input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.theme-seg span{display:flex;align-items:center;justify-content:center;min-height:46px;padding:0 6px;border-radius:10px;font-weight:600;font-size:16px;color:var(--muted)}
+.theme-seg input:checked + span{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line-2)}
+.theme-seg input:focus-visible + span{outline:3px solid var(--focus)}
 /* Библиотека с хора. */
 .libtile-wrap{margin-bottom:8px}
 .grow.libtile{background:var(--red-soft);border-color:transparent}
@@ -2300,6 +2306,13 @@ async function signDancer(f, d, pin){
   await startSession(); return true;
 }
 const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
+/* Тема: светла, тъмна или както е телефонът. Пази се на устройството, не в профила. */
+const themeNow = () => document.documentElement.dataset.theme || 'auto';
+function setTheme(v){
+  if (v === 'light' || v === 'dark') document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme;
+  try { if (v === 'auto') localStorage.removeItem('th-theme'); else localStorage.setItem('th-theme', v); } catch (e) {}
+}
+const themePick = () => `<fieldset class="field" style="margin-top:18px"><legend>Тема</legend><div class="theme-seg">${[['light', 'Светла'], ['dark', 'Тъмна'], ['auto', 'Автоматична']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}" ${themeNow() === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>`;
 function profileSheet(){
   const me = curProfile(); if (!me) return;
   const sc = scope(), ps = profileList();
@@ -2308,6 +2321,7 @@ function profileSheet(){
     ${isAdmin() ? `<fieldset class="field"><legend>Показвай данните на</legend><div class="fam-list scope-list">${opt('admin', ADMIN.name)}${ps.map(p => opt(p.id, p.name)).join('')}${ps.length ? opt('all', 'Всички клубове') : ''}</div></fieldset>
     <div class="card-list"><span class="k">Профили</span>${ps.length ? ps.map(p => `<div class="crow"><span><b>${esc(p.name)}</b> <small class="muted">потребител: ${esc(p.username)}; достъп: ${esc(permSummary(p))}${ACC.profiles[p.id] ? '' : '; <b>без вход: задай парола</b>'}</small></span><button type="button" class="btn ghost small" data-act="edit-profile" data-p="${esc(p.id)}" data-edit>Промени</button></div>`).join('') : '<p class="hint">Още няма други профили. Добави профил за клуба, с който работите заедно.</p>'}</div>
     <div class="below"><button type="button" class="btn ghost" data-act="new-profile" data-edit>+ Нов профил</button> <button type="button" class="btn ghost" data-act="imp-open">Внеси от старото приложение</button></div>` : ''}
+    ${themePick()}
     <div class="card-list"><span class="k">Линк за танцьорите</span><div class="crow"><span style="min-width:0;overflow-wrap:anywhere">${esc(appUrl())}</span><button type="button" class="btn ghost small" data-act="share-app">Изпрати</button></div></div>
     <div class="actions"><button type="button" class="btn danger-ghost" data-act="logout">Изход</button><span class="sp"></span><button type="button" class="btn ghost" data-act="close">Готово</button></div>`);
 }
@@ -4070,6 +4084,7 @@ document.addEventListener('change', e => {
     const pg = t.closest('.perm-page'); pg.classList.toggle('off', !t.checked);
     pg.querySelectorAll('.perm-subs input').forEach(c => { c.disabled = !t.checked; });
   }
+  if (t.matches('input[name="theme"]')) { setTheme(t.value); return; }
   if (t.matches('input[name="scope"]')) { setScope(t.value); HF.g = ''; R = R.v === 'group' || R.v === 'att' || R.v === 'dgroup' || R.v === 'event' ? { v:'today' } : { ...R, sg:'' }; render(); }
 });
 document.addEventListener('input', e => {
@@ -4406,6 +4421,7 @@ function dancerProfileSheet(){
   const m = dMe(), g = m && S.groups[m.groupId];
   openSheet(`<h2>${esc((m && m.name) || 'Профил')}</h2>
     <div class="card-list"><div class="crow"><span>Телефон</span><b>${esc(fmtPhone(normPhone(m && m.phone)))}</b></div>${g ? `<div class="crow"><span>Група</span><b>${esc(g.name)}</b></div>` : ''}<div class="crow"><span>Клуб</span><b>${esc(clubName(DCLUB))}</b></div></div>
+    ${themePick()}
     <p class="hint">Забравен ПИН или нов телефон? Ръководителят може да нулира ПИН-а ти и при следващото влизане ще си избереш нов.</p>
     <div class="actions"><button type="button" class="btn ghost" data-act="logout">Изход</button><span class="sp"></span><button type="button" class="btn primary" data-act="close">Затвори</button></div>`);
 }
