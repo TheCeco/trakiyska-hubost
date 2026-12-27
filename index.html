@@ -686,6 +686,7 @@ button.dprow{cursor:pointer}
 .tbl.lib td{vertical-align:middle}
 .lib-f{font:inherit;font-size:16px;height:44px;padding:0 10px;border:1.5px solid var(--line-2);border-radius:10px;background:var(--surface);color:var(--ink);width:160px}
 .lib-f.meter{width:96px}
+.d-q{width:100%;max-width:620px}
 .dance-info{display:block;font-size:14px;font-weight:400;color:var(--muted)}
 .tbl.lib .nsongs{margin-left:0}
 .lib-none{margin:12px 2px}
@@ -4101,6 +4102,12 @@ document.addEventListener('input', e => {
     const inp = document.querySelector('.hist-q'); if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch (er) {} }
     return;
   }
+  if (e.target.matches('.d-q')) {
+    DR.q = e.target.value; const q = normName(DR.q); let n = 0;
+    document.querySelectorAll('.d-dances li').forEach(li => { li.hidden = !li.dataset.name.includes(q); if (!li.hidden) n++; });
+    document.querySelector('.d-dances').hidden = !n; document.querySelector('.lib-none').hidden = n > 0;
+    return;
+  }
   if (e.target.matches('.lib-q')) {
     const q = normName(e.target.value); let n = 0;
     document.querySelectorAll('.tbl.lib tbody tr').forEach(tr => { const hit = !q || tr.dataset.name.includes(q); tr.hidden = !hit; if (hit) n++; });
@@ -4426,8 +4433,10 @@ function vDDances(m){
   const g = S.groups[m.groupId], ds = g ? dancesOf(m.groupId) : [];
   let h = `<section class="page-head"><h1>Хора</h1></section><p class="d-sub">${g ? `Хората на група „${esc(g.name)}“. Натисни хоро, за да пуснеш песента му.` : ''}</p>`;
   if (!ds.length) return h + '<div class="empty"><h2>Още няма хора</h2><p>Ръководителят ще добави хората на групата.</p></div>';
-  return h + `<ul class="dlist">${ds.map(dn => { const n = songsOf(libOf(dn) || dn).length, last = lastPlayed(dn);
-    return `<li><button type="button" class="dprow" data-act="dplay" data-x="${esc(dn.id)}"><span class="dmain"><b>${esc(dn.name)}</b>${libInfo(libOf(dn)) ? `<small>${esc(libInfo(libOf(dn)))}</small><br>` : ''}<small>${last ? 'последно играно ' + esc(fmtShort(last)) : 'още не е играно'}</small></span><span class="chipx${n ? ' card' : ''}">${n ? (n === 1 ? '1 песен' : n + ' песни') : 'без песен'}</span></button></li>`; }).join('')}</ul>`;
+  const q = normName(DR.q || ''), key = dn => libKeyText({ ...(libOf(dn) || {}), name: dn.name }), hits = ds.filter(dn => key(dn).includes(q)).length;
+  h += `<input type="search" class="lib-q d-q" placeholder="Търси хоро, област или размер…" autocomplete="off" enterkeyhint="search" aria-label="Търси хоро, област или размер" value="${esc(DR.q || '')}"><p class="lib-none muted" ${hits ? 'hidden' : ''}>Няма такова хоро.</p>`;
+  return h + `<ul class="dlist d-dances" ${hits ? '' : 'hidden'}>${ds.map(dn => { const n = songsOf(libOf(dn) || dn).length, last = lastPlayed(dn);
+    return `<li data-name="${esc(key(dn))}" ${key(dn).includes(q) ? '' : 'hidden'}><button type="button" class="dprow" data-act="dplay" data-x="${esc(dn.id)}"><span class="dmain"><b>${esc(dn.name)}</b>${libInfo(libOf(dn)) ? `<small>${esc(libInfo(libOf(dn)))}</small><br>` : ''}<small>${last ? 'последно играно ' + esc(fmtShort(last)) : 'още не е играно'}</small></span><span class="chipx${n ? ' card' : ''}">${n ? (n === 1 ? '1 песен' : n + ' песни') : 'без песен'}</span></button></li>`; }).join('')}</ul>`;
 }
 function dJoinSheet(eid){
   const e = S.events[eid]; if (!e) return;
