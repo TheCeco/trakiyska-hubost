@@ -676,6 +676,14 @@ button.dprow{cursor:pointer}
 .at-tick.due{background:#F5C518;color:#2B2000}
 .at-tick.card{background:#1D5FD1;color:#fff}
 .at-tick.none{color:var(--muted)}
+.d-prof h2{margin:0 0 20px}
+.d-prof .card-list{margin:0 0 28px}
+.d-prof .crow{padding:15px 0;gap:20px}
+.d-prof .crow b{text-align:right;overflow-wrap:anywhere;min-width:0}
+.d-prof .field{margin:0 0 24px!important}
+.d-prof .field legend{margin-bottom:10px}
+.d-prof .hint{margin:0 0 28px;line-height:1.55}
+.d-prof .actions{margin:0}
 /* Изправен таблет: лентата с менюто е долу, както на телефон, а горе остават логото, името и профилът. */
 @media (min-width:641px) and (max-width:1100px) and (min-height:541px){
   .brand{display:flex}
@@ -4473,11 +4481,11 @@ const joinErr = er => { const m = String((er && er.message) || ''); return /sign
   : /already_paid/.test(m) ? 'Имаш плащане за това събитие. За промяна се обърни към ръководителя.' : /no_items/.test(m) ? 'Избери поне един артикул.' : /fetch|network/i.test(m) ? 'Няма връзка. Опитай пак.' : 'Не стана. Опитай пак след малко.'; };
 function dancerProfileSheet(){
   const m = dMe(), g = m && S.groups[m.groupId];
-  openSheet(`<h2>${esc((m && m.name) || 'Профил')}</h2>
+  openSheet(`<div class="d-prof"><h2>${esc((m && m.name) || 'Профил')}</h2>
     <div class="card-list"><div class="crow"><span>Телефон</span><b>${esc(fmtPhone(normPhone(m && m.phone)))}</b></div>${g ? `<div class="crow"><span>Група</span><b>${esc(g.name)}</b></div>` : ''}<div class="crow"><span>Клуб</span><b>${esc(clubName(DCLUB))}</b></div></div>
     ${themePick()}
     <p class="hint">Забравен ПИН или нов телефон? Ръководителят може да нулира ПИН-а ти и при следващото влизане ще си избереш нов.</p>
-    <div class="actions"><button type="button" class="btn ghost" data-act="logout">Изход</button><span class="sp"></span><button type="button" class="btn primary" data-act="close">Затвори</button></div>`);
+    <div class="actions"><button type="button" class="btn ghost" data-act="logout">Изход</button><span class="sp"></span><button type="button" class="btn primary" data-act="close">Затвори</button></div></div>`);
 }
 
 /* ---------- Сваляне като приложение ---------- */
