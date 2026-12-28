@@ -685,6 +685,12 @@ button.dprow{cursor:pointer}
 .d-prof .hint{margin:0 0 28px;line-height:1.55}
 .d-prof .actions{margin:0}
 .devent.joined{border:2px solid #2F7D32}
+.part-note{display:block;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.oi{border:1px solid var(--line-2);border-radius:14px;padding:12px 14px;margin:0 0 12px}
+.oi-top{display:flex;align-items:center;gap:12px;font-weight:600}
+.oi-top span{flex:1;min-width:0;overflow-wrap:anywhere}
+.oi input{font:inherit;font-size:17px;height:48px;padding:0 12px;border:1.5px solid var(--line-2);border-radius:10px;background:var(--surface);color:var(--ink)}
+.oi .oi-note{width:100%;margin-top:10px}
 .btn.joined{background:#2F7D32;border-color:#2F7D32;color:#fff}
 /* Изправен таблет: лентата с менюто е долу, както на телефон, а горе остават логото, името и профилът. */
 @media (min-width:641px) and (max-width:1100px) and (min-height:541px){
@@ -734,6 +740,7 @@ th.c-item small{display:block;font-weight:500;font-size:12px}
 .qn.zero{color:var(--muted);font-weight:500}
 .pay.sm{min-height:38px;font-size:14px;padding:0 11px;margin-top:6px}
 .c-note{min-width:130px}
+.c-item .it-note{display:block;font:inherit;font-size:16px;height:42px;padding:0 10px;margin:8px auto 0;border:1.5px solid var(--line-2);border-radius:10px;background:var(--surface);color:var(--ink);width:100%;min-width:130px;max-width:200px;text-align:center}
 .c-note input{font:inherit;font-size:16px;height:44px;padding:0 10px;border:1.5px solid var(--line-2);border-radius:10px;background:var(--surface);color:var(--ink);width:100%;min-width:110px}
 .tbl.ev-items td{height:auto;padding-top:10px;padding-bottom:10px}
 /* Песни към хората и плейър, който остава отворен при смяна на страницата. */
@@ -1908,6 +1915,8 @@ const pAmt = (e, p) => pFee(e, p);
 const itemsOf = e => Array.isArray(e && e.items) ? e.items.filter(x => x && x.id && x.name) : [];
 const pItem = (p, id) => (p && p.items && p.items[id]) || null;
 const pQ = (p, id) => { const r = pItem(p, id); return r ? Math.max(0, Math.floor(Number(r.q)) || 0) : 0; };
+/* Всеки поръчан артикул има своя бележка (размер, цвят). Общата бележка на човека остава само за старите поръчки и другите събития. */
+const pItemNote = (p, id) => { const r = pItem(p, id); return (r && r.note) || ''; };
 const r2 = n => Math.round(n * 100) / 100;
 function pParts(e, p){
   const its = itemsOf(e), fee = pFee(e, p), m = pMenu(e, p), parts = [];
@@ -2037,9 +2046,10 @@ function vEvent(){
   if (!psAll.length) return h + `<div class="empty"><h2>Още няма записани хора</h2><p>Избери участници от групите или добави гости. Всички започват като „Не е платил“.</p><button type="button" class="btn primary" data-act="add-ev-people" data-perm="events.people" data-edit>Добави хора</button></div>`;
   if (!isAdmin() && ps.some(p => !canEditPerson(p, e))) h += '<p class="hint">Можеш да променяш само хората, които си записал ти. Останалите са само за преглед.</p>';
   const its = st.items, ed = p => canEditPerson(p, e), dis = p => ed(p) ? '' : 'disabled title="Записан от друг профил"';
+  const genNote = its.length > 0 && ps.some(p => p.note);
   const feeCol = its.length > 0 && ps.some(p => pParts(e, p).some(x => x.k === ''));
   h += `<div class="tbl-wrap"><table class="tbl att ev${its.length ? ' ev-items' : ''}"><thead><tr><th class="c-n">№</th><th>Име</th><th class="c-grp">Група</th>${showBy && !EVF.by ? '<th class="c-by">Добавен от</th>' : ''}${st.menus ? '<th class="c-menu">Меню</th>' : ''}${its.length
-      ? (feeCol ? '<th class="c-pay">Такса</th>' : '') + its.map(x => `<th class="c-item">${esc(x.name)}<small>${fmtMoney(Number(x.price) || 0)} бр.</small></th>`).join('') + '<th class="c-note">Бележка</th><th class="c-pay">Общо</th>'
+      ? (feeCol ? '<th class="c-pay">Такса</th>' : '') + its.map(x => `<th class="c-item">${esc(x.name)}<small>${fmtMoney(Number(x.price) || 0)} бр.</small></th>`).join('') + (genNote ? '<th class="c-note">Обща бележка</th>' : '') + '<th class="c-pay">Общо</th>'
       : '<th class="c-pay">Плащане</th>'}<th class="c-x" data-edit><span class="vh">Премахване</span></th></tr></thead><tbody>` +
     ps.map((p, i) => {
       const g = p.groupId && S.groups[p.groupId], parts = pParts(e, p), done = pDone(e, p);
@@ -2047,9 +2057,9 @@ function vEvent(){
       if (its.length) {
         const fee = parts.find(x => x.k === '');
         if (feeCol) cells += `<td class="c-pay">${fee ? partBtn(p, fee, 'ev-fpay', dis(p)) : '<span class="dash">—</span>'}</td>`;
-        cells += its.map(x => { const q = pQ(p, x.id), part = parts.find(y => y.k === x.id);
-          return `<td class="c-item"><div class="qty"><button type="button" class="qbtn" data-act="ev-q" data-perm="events.people" data-k="${esc(p.key)}" data-i="${esc(x.id)}" data-d="-1" aria-label="${esc(x.name)} за ${esc(p.name)}: с една по-малко" ${q && ed(p) ? '' : 'disabled'}>−</button><b class="qn${q ? '' : ' zero'}" aria-label="${q} бр.">${q}</b><button type="button" class="qbtn" data-act="ev-q" data-perm="events.people" data-k="${esc(p.key)}" data-i="${esc(x.id)}" data-d="1" aria-label="${esc(x.name)} за ${esc(p.name)}: с една повече" ${ed(p) ? '' : 'disabled'}>+</button></div>${part ? partBtn(p, part, 'ev-ipay', dis(p)) : ''}</td>`; }).join('');
-        cells += `<td class="c-note"><input class="ev-note" data-evnote data-k="${esc(p.key)}" maxlength="80" autocomplete="off" value="${esc(p.note || '')}" placeholder="Размер…" aria-label="Бележка за ${esc(p.name)}" ${ed(p) ? '' : 'disabled'}></td>`;
+        cells += its.map(x => { const q = pQ(p, x.id), nt = pItemNote(p, x.id), part = parts.find(y => y.k === x.id);
+          return `<td class="c-item"><div class="qty"><button type="button" class="qbtn" data-act="ev-q" data-perm="events.people" data-k="${esc(p.key)}" data-i="${esc(x.id)}" data-d="-1" aria-label="${esc(x.name)} за ${esc(p.name)}: с една по-малко" ${q && ed(p) ? '' : 'disabled'}>−</button><b class="qn${q ? '' : ' zero'}" aria-label="${q} бр.">${q}</b><button type="button" class="qbtn" data-act="ev-q" data-perm="events.people" data-k="${esc(p.key)}" data-i="${esc(x.id)}" data-d="1" aria-label="${esc(x.name)} за ${esc(p.name)}: с една повече" ${ed(p) ? '' : 'disabled'}>+</button></div>${part ? partBtn(p, part, 'ev-ipay', dis(p)) + `<input class="ev-note it-note" data-evnote data-k="${esc(p.key)}" data-i="${esc(x.id)}" maxlength="80" autocomplete="off" value="${esc(nt)}" title="${esc(nt)}" placeholder="Размер…" aria-label="Бележка за ${esc(x.name)} на ${esc(p.name)}" ${ed(p) ? '' : 'disabled'}>` : ''}</td>`; }).join('');
+        if (genNote) cells += `<td class="c-note"><input class="ev-note" data-evnote data-k="${esc(p.key)}" maxlength="80" autocomplete="off" value="${esc(p.note || '')}" placeholder="Размер…" aria-label="Бележка за ${esc(p.name)}" ${ed(p) ? '' : 'disabled'}></td>`;
         cells += `<td class="c-pay">${totalBtn(e, p, dis(p))}</td>`;
       } else {
         cells += `<td class="c-pay">${p.paid
@@ -2959,7 +2969,7 @@ function evPdf(eid, by, logo){
       if (st.menus) row.push({ text: pMenu(e, q).name, fontSize: 9.5 });
       if (showBy) row.push({ text: clubName(addedBy(q, e)), color: PC.muted, fontSize: 9 });
       its.forEach(x => { const n = pQ(q, x.id), pd = n && pItem(q, x.id).paid;
-        row.push(n ? { alignment: 'center', stack: [{ text: `${n} бр.`, bold: true }, { text: pd ? 'платено' : 'неплатено', fontSize: 7.5, color: pd ? PC.green : PC.amber }] } : { text: '—', color: PC.muted, alignment: 'center' }); });
+        row.push(n ? { alignment: 'center', stack: [{ text: `${n} бр.`, bold: true }, { text: pd ? 'платено' : 'неплатено', fontSize: 7.5, color: pd ? PC.green : PC.amber }].concat(pItemNote(q, x.id) ? [{ text: pItemNote(q, x.id), fontSize: 8 }] : []) } : { text: '—', color: PC.muted, alignment: 'center' }); });
       if (noteCol) row.push({ text: q.note || '', fontSize: 9 });
       const parts = pParts(e, q), tot = pTotal(e, q), got = pGot(e, q), done = parts.length > 0 && parts.every(x => x.paid), at = Math.max(0, ...parts.filter(x => x.paid).map(x => x.at || 0));
       row.push(!parts.length ? { text: 'Няма поръчка', color: PC.muted, fontSize: 9 }
@@ -2984,7 +2994,7 @@ function itemsPdf(eid, logo){
     content.push({ text: [{ text: x.name, bold: true }, { text: `  ${n} бр., ${plPeople(ps.length)}`, color: PC.muted, fontSize: 11 }], fontSize: 15, margin: [0, 8, 0, 4] });
     if (!ps.length) { content.push({ text: 'Никой не е поръчал този артикул.', color: PC.muted, fontSize: 9.5, margin: [0, 0, 0, 6] }); return; }
     const body = [['№', 'Име', 'Брой', 'Бележка'].map((t, i) => ({ text: t, fontSize: 8.5, bold: true, color: PC.muted, alignment: i === 2 ? 'right' : 'left' }))]
-      .concat(ps.map((p, i) => [{ text: String(i + 1), color: PC.muted, alignment: 'right' }, { text: p.name, bold: true }, { text: String(pQ(p, x.id)), bold: true, alignment: 'right' }, { text: p.note || '', fontSize: 9.5 }]));
+      .concat(ps.map((p, i) => [{ text: String(i + 1), color: PC.muted, alignment: 'right' }, { text: p.name, bold: true }, { text: String(pQ(p, x.id)), bold: true, alignment: 'right' }, { text: [pItemNote(p, x.id), p.note].filter(Boolean).join('; '), fontSize: 9.5 }]));
     content.push({ table: { headerRows: 1, dontBreakRows: true, widths: [18, '*', 40, 170], body }, layout: pdfLayout(null), fontSize: 10, margin: [0, 0, 0, 8] });
   });
   return { pageSize: 'A4', pageMargins: [40, 36, 40, 44], content, defaultStyle: { font: 'Roboto', fontSize: 10, color: PC.ink },
@@ -3386,8 +3396,9 @@ const FORMS = {
   },
   async djoin(f){
     const eid = f.dataset.id, e = S.events[eid]; if (!e) return closeSheet();
-    const fd = new FormData(f), items = {};
-    itemsOf(e).forEach(x => { const q = Math.max(0, Math.min(99, Math.floor(Number(fd.get('q_' + x.id)) || 0))); if (q) items[x.id] = q; });
+    const fd = new FormData(f), items = {}; let noQty = '';
+    itemsOf(e).forEach(x => { const q = Math.max(0, Math.min(99, Math.floor(Number(fd.get('q_' + x.id)) || 0))); const nt = String(fd.get('n_' + x.id) || '').trim().replace(/\s+/g, ' ').slice(0, 80); if (q) items[x.id] = { q, note: nt }; else if (nt && !noQty) noQty = x.name; });
+    if (noQty) return formErr(f, `Напиши и брой за „${noQty}“.`);
     if (evType(e) === 'shop' && !Object.keys(items).length) return formErr(f, 'Напиши брой поне за един артикул.');
     const menu = fd.get('menu') ? String(fd.get('menu')) : null;
     if (menusOf(e) && !menu) return formErr(f, 'Избери меню.');
@@ -3992,7 +4003,7 @@ const H = {
     const apply = () => {
       const e = clone(S.events[R.e]), p = e && e.people && e.people[k]; if (!p) return;
       p.items = p.items || {};
-      if (q) p.items[id] = { q }; else delete p.items[id];
+      const nt = pItemNote(p, id); if (q) p.items[id] = nt ? { q, note: nt } : { q }; else delete p.items[id];
       put('events', R.e, e); render();
     };
     if (wasPaid) confirmSheet('Промяна на платен артикул', `„${x.name}“ на ${p0.name} е отбелязан като платен (${q0} бр.). Ако смениш бройката на ${q}, артикулът става „Не е платил“, за да не остане грешна сума.`, 'Смени бройката', apply);
@@ -4114,8 +4125,11 @@ document.addEventListener('change', e => {
     if (!can('events.people')) { noRight(); render(); return; }
     const e = clone(S.events[R.e]), q = e && e.people && e.people[t.dataset.k]; if (!q) return;
     if (!canEditPerson(q, e)) { noRight(); render(); return; }
-    const v = t.value.trim().replace(/\s+/g, ' ').slice(0, 80); if ((q.note || '') === v) return;
-    if (v) q.note = v; else delete q.note;
+    const v = t.value.trim().replace(/\s+/g, ' ').slice(0, 80), iid = t.dataset.i || '';
+    if (iid && !pItem(q, iid)) return;
+    if ((iid ? pItemNote(q, iid) : q.note || '') === v) return;
+    if (iid) { if (v) q.items[iid].note = v; else delete q.items[iid].note; }
+    else if (v) q.note = v; else delete q.note;
     put('events', R.e, e); return;
   }
   if (t.matches('select[data-evby]')) { EVF = { e: R.e, by: t.value }; t.blur(); render(); return; }
@@ -4446,7 +4460,7 @@ function dEventCard(e, past){
   h += `<p class="muted" style="margin:0 0 10px;font-size:15px">Записани: ${evCount(e)}</p>`;
   if (p) {
     const ps = pParts(e, p), tot = pTotal(e, p), got = pGot(e, p);
-    h += `<div class="parts">${ps.map(x => `<div class="part"><span>${esc(x.k ? `${x.q} × ${x.name}` : x.name)}${x.amt ? ' · ' + fmtMoney(x.amt) : ''}</span><span class="chipx ${x.paid ? 'ok' : x.amt ? 'due' : ''}">${x.paid ? 'Платено' : x.amt ? 'Неплатено' : 'Безплатно'}</span></div>`).join('')}</div>`;
+    h += `<div class="parts">${ps.map(x => `<div class="part"><span>${esc(x.k ? `${x.q} × ${x.name}` : x.name)}${x.amt ? ' · ' + fmtMoney(x.amt) : ''}${x.k && pItemNote(p, x.k) ? `<small class="part-note">${esc(pItemNote(p, x.k))}</small>` : ''}</span><span class="chipx ${x.paid ? 'ok' : x.amt ? 'due' : ''}">${x.paid ? 'Платено' : x.amt ? 'Неплатено' : 'Безплатно'}</span></div>`).join('')}</div>`;
     if (p.note) h += `<p class="hint" style="margin:0 0 8px">Бележка: ${esc(p.note)}</p>`;
     if (tot > 0) h += `<p style="margin:0 0 8px"><b>${got >= tot ? 'Всичко е платено.' : got > 0 ? `Платено ${fmtMoney(got)} от ${fmtMoney(tot)}.` : `Дължиш ${fmtMoney(tot)}.`}</b></p>`;
   }
@@ -4480,8 +4494,8 @@ function dJoinSheet(eid){
   let h = `<h2>${dPerson(e) ? 'Промяна на записването' : 'Записване'}</h2><p class="sub">${esc(e.name)}, ${esc(evWhen(e))}</p><form data-form="djoin" data-id="${esc(eid)}" novalidate>`;
   if (ms) h += `<fieldset class="field"><legend>Меню</legend>${ms.map(x => `<label class="chk"><input type="radio" name="menu" value="${esc(x.id)}" ${cur && cur.id === x.id ? 'checked' : ''}>${esc(x.name)} · ${fmtMoney(r2((Number(x.fee) || 0) + evAdd(e)))}</label>`).join('')}</fieldset>`;
   else if (!its.length || pFee(e, p) > 0) h += `<p>${pFee(e, p) > 0 ? `Такса: <b>${fmtMoney(pFee(e, p))}</b>` : 'Участието е без такса.'}</p>`;
-  if (its.length) h += `<fieldset class="field"><legend>${evType(e) === 'shop' ? 'Какво поръчваш' : 'Покупки'} <i>(брой)</i></legend>${its.map(x => `<label class="field" style="display:flex;align-items:center;gap:12px;margin:0 0 10px"><span style="flex:1">${esc(x.name)} · ${fmtMoney(Number(x.price) || 0)}</span><input class="qty-in" name="q_${esc(x.id)}" type="number" inputmode="numeric" min="0" max="99" step="1" value="${pQ(p, x.id) || ''}" placeholder="0"></label>`).join('')}</fieldset>`;
-  h += `<label class="field"><span>Бележка <i>(по желание)</i></span><input name="note" maxlength="80" autocomplete="off" value="${esc(p.note || '')}" placeholder="${its.length ? 'Размер, цвят…' : 'Пожелание…'}"></label>
+  if (its.length) h += `<fieldset class="field"><legend>${evType(e) === 'shop' ? 'Какво поръчваш' : 'Покупки'} <i>(брой)</i></legend>${its.map(x => `<div class="oi"><label class="oi-top"><span>${esc(x.name)} · ${fmtMoney(Number(x.price) || 0)}</span><input class="qty-in" name="q_${esc(x.id)}" type="number" inputmode="numeric" min="0" max="99" step="1" value="${pQ(p, x.id) || ''}" placeholder="0"></label><input class="oi-note" name="n_${esc(x.id)}" maxlength="80" autocomplete="off" value="${esc(pItemNote(p, x.id))}" placeholder="Бележка: размер, цвят…" aria-label="Бележка за ${esc(x.name)}"></div>`).join('')}</fieldset>`;
+  h += `${its.length && !p.note ? '' : `<label class="field"><span>${its.length ? 'Обща бележка' : 'Бележка'} <i>(по желание)</i></span><input name="note" maxlength="80" autocomplete="off" value="${esc(p.note || '')}" placeholder="Пожелание…"></label>`}
     ${dPerson(e) ? '' : '<p class="hint">След като се запишеш, отписването става само през ръководителя.</p>'}
     <p class="form-err" role="alert" hidden></p>
     <div class="actions"><span class="sp"></span><button type="button" class="btn ghost" data-act="close">Отказ</button><button type="submit" class="btn primary">${dPerson(e) ? 'Запази' : 'Запиши ме'}</button></div></form>`;
