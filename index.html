@@ -2095,13 +2095,14 @@ function eventSheet(id){
       <button type="button" class="btn ghost small" data-act="add-menu">+ Добави меню</button>
       <p class="hint">Всеки записан човек избира меню. Таксата му и разходът за него се взимат от менюто.</p>
     </fieldset>
-    <fieldset class="field ev-items"><legend>Артикули за покупка <i class="ev-items-opt" ${evType(e) === 'shop' ? 'hidden' : ''}>(по желание)</i></legend>
+    <p class="notice ev-lose" hidden></p>
+    <fieldset class="field ev-items" ${evType(e) === 'shop' ? '' : 'hidden'}><legend>Артикули за покупка</legend>
       <div class="menu-head"><span>Артикул</span><span>Цена на брой, €</span><span>Разход на брой, €</span><span></span></div>
       <div class="item-rows">${(itemsOf(e).length ? itemsOf(e) : [{ id:'', name:'', price:'', cost:'' }]).map(itemRow).join('')}</div>
       <button type="button" class="btn ghost small" data-act="add-item">+ Добави артикул</button>
       <p class="hint">Например ризи и обувки. Всеки записан си поръчва бройки от всеки артикул и всеки артикул се плаща отделно. „Разход на брой“ е колко плаща клубът на доставчика (по желание, за печалбата).</p>
     </fieldset>
-    <fieldset class="field ev-extras"><legend>Допълнителни разходи <i>(по желание)</i></legend>
+    <fieldset class="field ev-extras" ${evType(e) === 'banquet' ? '' : 'hidden'}><legend>Допълнителни разходи <i>(по желание)</i></legend>
       <div class="extra-head"><span>Какъв е разходът</span><span>Сума, €</span><span></span></div>
       <div class="extra-rows">${(extrasOf(e).length ? extrasOf(e) : [{ id:'', name:'', amount:'' }]).map(x => extraRow(x, e)).join('')}</div>
       <button type="button" class="btn ghost small" data-act="add-extra">+ Добави разход</button>
@@ -3495,7 +3496,9 @@ const FORMS = {
     const fee = parseMoney(fd.get('fee')), cost = parseMoney(fd.get('cost')), costFixed = 0;
     const xIds = fd.getAll('x_id'), xNames = fd.getAll('x_name'), xAmts = fd.getAll('x_amt'), xModes = fd.getAll('x_mode');
     const extras = [];
-    for (let i = 0; i < xNames.length; i++) {
+    /* Допълнителни разходи има само банкетът, а артикули само покупката. */
+    const isBanquet = fd.get('type') === 'banquet', isShop = fd.get('type') === 'shop';
+    for (let i = 0; isBanquet && i < xNames.length; i++) {
       const nm = String(xNames[i] || '').trim(), raw = String(xAmts[i] || '').trim(), am = parseMoney(raw);
       if (!nm && !raw) continue;
       if (!nm) return formErr(f, 'Напиши какъв е всеки допълнителен разход.');
@@ -3512,7 +3515,7 @@ const FORMS = {
     const shared = fd.getAll('shared').filter(c => c === 'admin' || S.profiles[c]);
     const type = EV_TYPES[fd.get('type')] ? String(fd.get('type')) : 'other';
     const iIds = fd.getAll('item_id'), iNames = fd.getAll('item_name'), iPrices = fd.getAll('item_price'), iCosts = fd.getAll('item_cost'), items = [];
-    for (let i = 0; i < iNames.length; i++) {
+    for (let i = 0; isShop && i < iNames.length; i++) {
       const nm = String(iNames[i] || '').trim(), pr = parseMoney(iPrices[i]), cs = parseMoney(iCosts[i]);
       if (!nm && !String(iPrices[i] || '').trim() && !String(iCosts[i] || '').trim()) continue;
       if (!nm) return formErr(f, 'Напиши име на всеки артикул.');
@@ -4078,7 +4081,12 @@ document.addEventListener('change', e => {
   if (t.matches('select[data-hf]')) { HF[t.dataset.hf] = t.value; t.blur(); render(); }
   if (t.name === 'type' && t.form && t.form.dataset.form === 'event') {
     t.form.querySelector('.ev-simple').hidden = t.value === 'banquet' || t.value === 'shop';
-    t.form.querySelector('.ev-items-opt').hidden = t.value === 'shop';
+    t.form.querySelector('.ev-items').hidden = t.value !== 'shop';
+    t.form.querySelector('.ev-extras').hidden = t.value !== 'banquet';
+    { const pe = S.events[t.form.dataset.id], ls = t.form.querySelector('.ev-lose'), w = [];
+      if (pe && t.value !== 'banquet' && extrasOf(pe).length) w.push('допълнителните разходи');
+      if (pe && t.value !== 'shop' && itemsOf(pe).length) w.push('артикулите и поръчките за тях');
+      ls.hidden = !w.length; ls.textContent = w.length ? `Ако запазиш събитието с този тип, ${w.join(' и ')} ще бъдат изтрити.` : ''; }
     t.form.querySelector('.ev-menus').hidden = t.value !== 'banquet';
   }
   if (t.matches('input[data-libgroup]')) {
