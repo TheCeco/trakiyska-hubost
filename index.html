@@ -684,6 +684,8 @@ button.dprow{cursor:pointer}
 .d-prof .field legend{margin-bottom:10px}
 .d-prof .hint{margin:0 0 28px;line-height:1.55}
 .d-prof .actions{margin:0}
+.devent.joined{border:2px solid #2F7D32}
+.btn.joined{background:#2F7D32;border-color:#2F7D32;color:#fff}
 /* Изправен таблет: лентата с менюто е долу, както на телефон, а горе остават логото, името и профилът. */
 @media (min-width:641px) and (max-width:1100px) and (min-height:541px){
   .brand{display:flex}
@@ -4438,7 +4440,7 @@ function dPriceLine(e){
 }
 function dEventCard(e, past){
   const p = dPerson(e), k = todayKey(), open = !past && !!e.signup && e.date >= k, paidAny = p && evPaidAny(p);
-  let h = `<article class="devent"><h3>${esc(e.name)} <span class="chipx">${esc(EV_TYPES[evType(e)])}</span></h3><p class="meta">${esc(evWhen(e))}${e.club && e.club !== DCLUB ? ` · ${esc(clubName(e.club))}` : ''}</p>`;
+  let h = `<article class="devent${p && !past ? ' joined' : ''}"><h3>${esc(e.name)} <span class="chipx">${esc(EV_TYPES[evType(e)])}</span></h3><p class="meta">${esc(evWhen(e))}${e.club && e.club !== DCLUB ? ` · ${esc(clubName(e.club))}` : ''}</p>`;
   if (e.note) h += `<p class="hint" style="margin:0 0 10px">${esc(e.note)}</p>`;
   if (!p) h += `<p style="margin:0 0 8px">${dPriceLine(e)}</p>`;
   h += `<p class="muted" style="margin:0 0 10px;font-size:15px">Записани: ${evCount(e)}</p>`;
@@ -4449,7 +4451,7 @@ function dEventCard(e, past){
     if (tot > 0) h += `<p style="margin:0 0 8px"><b>${got >= tot ? 'Всичко е платено.' : got > 0 ? `Платено ${fmtMoney(got)} от ${fmtMoney(tot)}.` : `Дължиш ${fmtMoney(tot)}.`}</b></p>`;
   }
   if (open && !p) h += `<div class="actions"><span class="sp"></span><button type="button" class="btn primary" data-act="d-join" data-e="${esc(e.id)}">Запиши се</button></div>`;
-  else if (open && p && !paidAny) h += `${menusOf(e) || itemsOf(e).length ? `<div class="actions"><span class="sp"></span><button type="button" class="btn primary" data-act="d-join" data-e="${esc(e.id)}">Промени</button></div>` : ''}<p class="hint" style="margin:10px 0 0">Записан/а си. За отписване се обърни към ръководителя.</p>`;
+  else if (open && p && !paidAny) h += `${menusOf(e) || itemsOf(e).length ? `<div class="actions"><span class="sp"></span><button type="button" class="btn joined" data-act="d-join" data-e="${esc(e.id)}">Промени</button></div>` : ''}<p class="hint" style="margin:10px 0 0">Записан/а си. За отписване се обърни към ръководителя.</p>`;
   else if (!past && p && paidAny) h += '<p class="hint" style="margin:0">Имаш плащане за това събитие. За промяна или отписване се обърни към ръководителя.</p>';
   else if (!past && !p && !e.signup) h += '<p class="hint" style="margin:0">Записването е при ръководителя.</p>';
   return h + '</article>';
