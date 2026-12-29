@@ -720,7 +720,19 @@ button.dprow{cursor:pointer}
 .lib-f.meter{width:96px}
 .d-dances .dmain b{font-size:21px;line-height:1.25}
 .d-dances .dmain small{font-size:15px}
-.d-q{width:100%;max-width:620px}
+.flbar{margin:0 0 16px}
+.flbar .lib-q{width:100%;max-width:620px;margin:0 0 12px}
+.fl-row{display:flex;flex-wrap:wrap;gap:12px}
+.fl-c{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:600;color:var(--muted);flex:0 1 190px;min-width:0}
+.fl-c select{font:inherit;font-size:16px;font-weight:500;color:var(--ink);height:48px;padding:0 10px;border:1.5px solid var(--line-2);border-radius:10px;background:var(--surface);width:100%;min-width:0}
+.fl-c select.on{border-color:var(--red);background:var(--red-soft)}
+.fl-info{margin:12px 0 0;font-size:15px;color:var(--muted)}
+@media (max-width:640px){.fl-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}}
+.d-guests{border-top:1px solid var(--line);margin:14px 0 0;padding:12px 0 0}
+.d-guests h4{margin:0 0 10px;font-size:15px;color:var(--muted)}
+.d-guests .part{align-items:flex-start;margin:0 0 10px}
+.d-guests .part small{display:block;color:var(--muted);font-size:14px}
+.d-guests .part .linkish{padding:0;min-height:32px}
 .dance-info{display:block;font-size:14px;font-weight:400;color:var(--muted)}
 .tbl.lib .nsongs{margin-left:0}
 .lib-none{margin:12px 2px}
@@ -1535,6 +1547,40 @@ const cleanMeter = v => String(v || '').trim().replace(/\s*[\/\\:]\s*/g, '/').re
 const libInfo = l => [l && l.region, l && l.meter].filter(Boolean).join(' · ');
 const infoLists = () => { const u = (base, k) => [...new Set(base.concat(Object.values(S.lib).map(l => l && l[k]).filter(Boolean)))].map(v => `<option value="${esc(v)}">`).join(''); return `<datalist id="dl-region">${u(REGIONS, 'region')}</datalist><datalist id="dl-meter">${u(METERS, 'meter')}</datalist>`; };
 const libKeyText = l => normName([l.name, l.region, l.meter].filter(Boolean).join(' '));
+/* Търсене, филтри и подредба на хората: общи за библиотеката (lib), групата при ръководител (grp) и танцьора (dan). */
+const FL0 = () => ({ q:'', region:'', meter:'', song:'', sort:'name' });
+const FL = { lib: FL0(), grp: FL0(), dan: FL0() };
+const DSORTS = { name:'Име, А–Я', nameDesc:'Име, Я–А', region:'По област', meter:'По размер', recent:'Последно играни', oldest:'Отдавна неиграни' };
+const meterKey = v => { const m = String(v || '').match(/^(\d+)\s*\/\s*(\d+)/); return m ? Number(m[1]) * 100 + Number(m[2]) : v ? 99998 : 99999; };
+const flOn = f => !!(f.q || f.region || f.meter || f.song);
+/* rows: [{ x, name, info: запис от библиотеката или null, last }]. Връща подредените редове, които минават филтрите (без търсенето: то скрива на място). */
+function flApply(k, rows){
+  const f = FL[k], info = r => r.info || {}, byN = (a, b) => a.name.localeCompare(b.name, 'bg');
+  if (f.region && f.region !== '-' && !rows.some(r => info(r).region === f.region)) f.region = '';
+  if (f.meter && f.meter !== '-' && !rows.some(r => info(r).meter === f.meter)) f.meter = '';
+  const ok = (v, want) => !want || (want === '-' ? !v : v === want);
+  const out = rows.filter(r => ok(info(r).region, f.region) && ok(info(r).meter, f.meter) && (!f.song || (f.song === 'yes') === (songsOf(info(r)).length > 0)));
+  const txt = (a, b) => (a ? 0 : 1) - (b ? 0 : 1) || String(a || '').localeCompare(String(b || ''), 'bg');
+  const cmp = { name: byN, nameDesc: (a, b) => byN(b, a), region: (a, b) => txt(info(a).region, info(b).region) || byN(a, b), meter: (a, b) => meterKey(info(a).meter) - meterKey(info(b).meter) || byN(a, b),
+    recent: (a, b) => (b.last || '').localeCompare(a.last || '') || byN(a, b), oldest: (a, b) => (a.last || '').localeCompare(b.last || '') || byN(a, b) };
+  return out.sort(cmp[f.sort] || byN);
+}
+function flBar(k, rows, shown){
+  const f = FL[k], uniq = (key, sort) => [...new Set(rows.map(r => r.info && r.info[key]).filter(Boolean))].sort(sort);
+  const rg = uniq('region', (a, b) => a.localeCompare(b, 'bg')), mt = uniq('meter', (a, b) => meterKey(a) - meterKey(b));
+  const sel = (key, label, opts) => `<label class="fl-c"><span>${label}</span><select data-fl="${key}" data-k="${k}" ${f[key] && key !== 'sort' ? 'class="on"' : ''}>${opts.map(([v, l]) => `<option value="${esc(v)}" ${f[key] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+  const none = key => k !== 'dan' && rows.some(r => !(r.info && r.info[key]));
+  let h = `<div class="flbar"><input type="search" class="lib-q" data-flq="${k}" placeholder="Търси хоро, област или размер…" autocomplete="off" enterkeyhint="search" aria-label="Търси хоро, област или размер" value="${esc(f.q)}"><div class="fl-row">`;
+  if (rg.length) h += sel('region', 'Област', [['', 'Всички'], ...rg.map(v => [v, v]), ...(none('region') ? [['-', 'Без област']] : [])]);
+  if (mt.length) h += sel('meter', 'Размер', [['', 'Всички'], ...mt.map(v => [v, v]), ...(none('meter') ? [['-', 'Без размер']] : [])]);
+  h += sel('song', 'Песни', [['', 'Всички'], ['yes', 'С песен'], ['no', 'Без песен']]);
+  h += sel('sort', 'Подредба', Object.entries(DSORTS).filter(([v]) => (v !== 'recent' && v !== 'oldest') || k !== 'dan').filter(([v]) => (v !== 'region' || rg.length) && (v !== 'meter' || mt.length)));
+  const n = shown.filter(r => flHit(k, r)).length;
+  return h + `</div><p class="fl-info" ${flOn(f) ? '' : 'hidden'}><span class="fl-n">Показани ${n} от ${rows.length}</span> <button type="button" class="linkish" data-act="fl-clear" data-k="${k}">Изчисти филтрите</button></p></div><p class="lib-none muted" ${n ? 'hidden' : ''}>Няма хора, които да отговарят на избраното.</p>`;
+}
+const flText = r => libKeyText({ ...(r.info || {}), name: r.name });
+const flHit = (k, r) => flText(r).includes(normName(FL[k].q));
+const flAttr = (k, r) => `data-name="${esc(flText(r))}" ${flHit(k, r) ? '' : 'hidden'}`;
 function vLib(){
   const lib = libList(), multi = scope() === 'all';
   let h = `<div class="crumb"><button type="button" class="back" data-act="nav" data-to="dances">‹ Хора</button></div>
@@ -1542,12 +1588,13 @@ function vLib(){
   <p class="lib-intro">Тук се управляват хората на клуба: добавяне, имена, песни и в кои групи е всяко хоро. Натисни хоро, за да качиш песни или да избереш групите му. В групите хората само се пускат.</p>`;
   if (!lib.length) return h + `<div class="empty"><h2>Библиотеката е празна</h2><p>Добави хората, които клубът играе, по едно на ред. После ги избирай за всяка група.</p></div>`;
   { const od = lib.reduce((a, l) => a + oldSongsOf(l).length, 0); if (od && isAdmin()) h += `<p class="notice">${od === 1 ? '1 песен чака' : od + ' песни чакат'} прехвърляне от старото приложение. <button type="button" class="linkish" data-act="imp-open">Внеси песните</button></p>`; }
-  h += `<input type="search" class="lib-q" placeholder="Търси по име, област или размер…" autocomplete="off" aria-label="Търси по име, област или размер">
+  const rows = lib.map(l => ({ x: l, name: l.name, info: l, last: linksOf(l.id).map(lastPlayed).sort().pop() || '' })), shown = flApply('lib', rows);
+  h += flBar('lib', rows, shown) + `
   <div class="tbl-wrap"><table class="tbl lib"><thead><tr><th>Хоро</th><th>Област</th><th>Размер</th><th class="num">Песни</th><th>В групите</th></tr></thead><tbody>` +
-    lib.map(l => {
-      const gs = linksOf(l.id).map(d => S.groups[d.groupId]).sort(byName), n = songsOf(l).length;
-      return `<tr data-name="${esc(libKeyText(l))}"><td><button type="button" class="name-btn" data-act="lib-open" data-l="${esc(l.id)}">${esc(l.name)}</button>${multi && (l.club || 'admin') !== 'admin' ? ` <small class="muted">${esc(clubName(l.club))}</small>` : ''}</td>${['region', 'meter'].map(k => canSongs() ? `<td><input class="lib-f ${k}" data-libf="${k}" data-l="${esc(l.id)}" list="dl-${k}" maxlength="${k === 'region' ? 40 : 20}" autocomplete="off" value="${esc(l[k] || '')}" placeholder="—" aria-label="${k === 'region' ? 'Област' : 'Размер'} на ${esc(l.name)}"></td>` : `<td>${l[k] ? esc(l[k]) : '<span class="muted">—</span>'}</td>`).join('')}<td class="num">${n ? `<span class="nsongs">${ICON_NOTE}${n}</span>` : '<span class="muted">—</span>'}</td><td>${gs.length ? esc(gs.map(g => g.name).join(', ')) : '<span class="muted">Не е в група</span>'}</td></tr>`;
-    }).join('') + `</tbody></table></div><p class="lib-none muted" hidden>Няма такова хоро.</p>` + infoLists();
+    shown.map(r => {
+      const l = r.x, gs = linksOf(l.id).map(d => S.groups[d.groupId]).sort(byName), n = songsOf(l).length;
+      return `<tr class="fl-i" ${flAttr('lib', r)}><td><button type="button" class="name-btn" data-act="lib-open" data-l="${esc(l.id)}">${esc(l.name)}</button>${multi && (l.club || 'admin') !== 'admin' ? ` <small class="muted">${esc(clubName(l.club))}</small>` : ''}</td>${['region', 'meter'].map(k => canSongs() ? `<td><input class="lib-f ${k}" data-libf="${k}" data-l="${esc(l.id)}" list="dl-${k}" maxlength="${k === 'region' ? 40 : 20}" autocomplete="off" value="${esc(l[k] || '')}" placeholder="—" aria-label="${k === 'region' ? 'Област' : 'Размер'} на ${esc(l.name)}"></td>` : `<td>${l[k] ? esc(l[k]) : '<span class="muted">—</span>'}</td>`).join('')}<td class="num">${n ? `<span class="nsongs">${ICON_NOTE}${n}</span>` : '<span class="muted">—</span>'}</td><td>${gs.length ? esc(gs.map(g => g.name).join(', ')) : '<span class="muted">Не е в група</span>'}</td></tr>`;
+    }).join('') + `</tbody></table></div>` + infoLists();
   return h;
 }
 
@@ -1569,14 +1616,16 @@ function vDGroup(){
     return h + `<div class="empty"><h2>Още няма хора</h2><p>Хората на групата се избират от библиотеката с хора.</p><button type="button" class="btn primary" data-act="open-lib">Към библиотеката</button></div>`;
   }
   if (!dates.length) h += `<p class="notice">През ${MO[mo - 1]} групата няма репетиции по график.</p>`;
+  const rows = ds.map(dn => ({ x: dn, name: dn.name, info: libOf(dn) || dn, last: lastPlayed(dn) })), shown = flApply('grp', rows);
+  h += flBar('grp', rows, shown);
   h += `<div class="tbl-wrap"><table class="tbl dances"><thead><tr><th class="c-dname">Хоро</th><th class="c-last">Последно играно</th>` +
     dates.map(d => {
       const dd = pkey(d), off = isCancelled(g, d), extra = !hasR(g, d);
       return `<th class="c-day${d === k ? ' today' : ''}${off ? ' off' : ''}" title="${esc(fmtDay(d))}${off ? ', отменена' : extra ? ', извън графика' : ''}"><span>${DS[dd.getDay()]}</span><b>${dd.getDate()}</b></th>`;
     }).join('') + `</tr></thead><tbody>` +
-    ds.map(dn => {
-      const last = lastPlayed(dn);
-      return `<tr>
+    shown.map(r => {
+      const dn = r.x, last = r.last;
+      return `<tr class="fl-i" ${flAttr('grp', r)}>
         <td class="c-dname"><button type="button" class="name-btn" data-act="dplay" data-x="${dn.id}">${esc(dn.name)}${nSongs(libOf(dn) || dn)}</button>${libInfo(libOf(dn)) ? `<small class="dance-info">${esc(libInfo(libOf(dn)))}</small>` : ''}</td>
         <td class="c-last">${last ? `${esc(fmtShort(last))}<small>${ago(last)}</small>` : '<span class="muted">Не е играно</span>'}</td>` +
         dates.map(d => {
@@ -1971,6 +2020,7 @@ function itemsSummary(e, ps, st){
 }
 const addedBy = (p, e) => p.by || personClub(p, e);
 /* Профил, който не е администратор, променя в събитието само хората, които сам е записал; останалите са само за преглед. */
+const guestOf = p => p.hostMid ? 'Гост на ' + ((S.members[p.hostMid] && S.members[p.hostMid].name) || p.hostName || 'танцьор') : 'Гост';
 const canEditPerson = (p, e) => isAdmin() || addedBy(p, e) === SESSION;
 let EVF = { e: '', by: '' };
 const evWhen = e => `${fmtDay(e.date)}${e.time ? ', ' + e.time : ''}${e.place ? ', ' + e.place : ''}`;
@@ -2068,8 +2118,8 @@ function vEvent(){
       }
       return `<tr class="${done ? 'is-in' : ''}">
         <td class="c-n">${i + 1}</td>
-        <td class="c-name"><span class="ev-name">${esc(p.name)}</span>${p.self ? '<span class="ev-self">записа се сам/а</span>' : ''}</td>
-        <td class="c-grp">${p.guest ? '<span class="muted">Гост</span>' : g ? esc(g.name + clubTag(p.groupId)) : '<span class="dash">—</span>'}</td>
+        <td class="c-name"><span class="ev-name">${esc(p.name)}</span>${p.self ? `<span class="ev-self">${p.guest ? 'добавен от танцьор' : 'записа се сам/а'}</span>` : ''}</td>
+        <td class="c-grp">${p.guest ? `<span class="muted">${esc(guestOf(p))}</span>` : g ? esc(g.name + clubTag(p.groupId)) : '<span class="dash">—</span>'}</td>
         ${showBy && !EVF.by ? `<td class="c-by">${esc(clubName(addedBy(p, e)))}</td>` : ''}
         ${st.menus ? `<td class="c-menu"><select class="menu-sel" data-evmenu data-k="${esc(p.key)}" aria-label="Меню на ${esc(p.name)}" ${canEditPerson(p, e) ? '' : 'disabled'}>${st.menus.map(m => `<option value="${esc(m.id)}" ${pMenu(e, p).id === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></td>` : ''}
         ${cells}
@@ -2965,7 +3015,7 @@ function evPdf(eid, by, logo){
     ps.forEach((q, i) => {
       const g = q.groupId && S.groups[q.groupId];
       const row = [{ text: String(i + 1), color: PC.muted, alignment: 'right' }, { text: q.name, bold: true },
-        { text: q.guest ? 'Гост' : g ? g.name + clubTag(q.groupId) : '', color: PC.muted, fontSize: 9 }];
+        { text: q.guest ? guestOf(q) : g ? g.name + clubTag(q.groupId) : '', color: PC.muted, fontSize: 9 }];
       if (st.menus) row.push({ text: pMenu(e, q).name, fontSize: 9.5 });
       if (showBy) row.push({ text: clubName(addedBy(q, e)), color: PC.muted, fontSize: 9 });
       its.forEach(x => { const n = pQ(q, x.id), pd = n && pItem(q, x.id).paid;
@@ -3393,6 +3443,16 @@ const FORMS = {
       formErr(f, r.state === 'duplicate' ? 'Този номер е записан при повече от един танцьор. Обърни се към ръководителя.'
         : r.error ? 'Входът не е достъпен в момента. Опитай пак след малко.' : 'Този номер не е записан в клуба. Помоли ръководителя да го добави в картона ти.');
     } catch (e) { busyForm(f, false); formErr(f, 'Няма връзка. Провери интернета и опитай пак.'); }
+  },
+  async dguest(f){
+    const eid = f.dataset.id, e = S.events[eid]; if (!e) return closeSheet();
+    const fd = new FormData(f), name = String(fd.get('name') || '').trim().replace(/\s+/g, ' '), menu = fd.get('menu') ? String(fd.get('menu')) : null;
+    if (name.length < 2) return formErr(f, 'Напиши името на госта.');
+    if (menusOf(e) && !menu) return formErr(f, 'Избери меню за госта.');
+    busyForm(f, true);
+    const { error } = await SB.rpc('dancer_guest', { p_eid: eid, p_key: f.dataset.g || null, p_name: name, p_menu: menu });
+    if (error) { busyForm(f, false); return formErr(f, joinErr(error)); }
+    closeSheet(); await loadDancer(true); toast(f.dataset.g ? 'Гостът е променен.' : `${name} е добавен/а като твой гост.`);
   },
   async djoin(f){
     const eid = f.dataset.id, e = S.events[eid]; if (!e) return closeSheet();
@@ -3880,6 +3940,7 @@ const H = {
       catch (e) { toast('ПИН-ът не можа да се нулира. Провери връзката и опитай пак.'); }
     });
   },
+  'fl-clear': t => { const k = t.dataset.k, st = FL[k].sort; FL[k] = { ...FL0(), sort: st }; render(); },
   'imp-open': () => { if (!isAdmin()) return noRight(); if (!IMP || !IMP.busy) IMP = null; impSheet(); },
   'imp-go': () => impRun(),
   'au-mode': t => { AU = { ...AU, mode: t.dataset.m, step:'phone', showLogin:true }; render(); },
@@ -3899,6 +3960,7 @@ const H = {
   'd-refresh': () => loadDancer(),
   'd-att': t => toast(t.dataset.t),
   'd-join': t => dJoinSheet(t.dataset.e),
+  'd-guest': t => dGuestSheet(t.dataset.e, t.dataset.g || ''),
   lock: () => { unlocked = false; closeSheet(); render(); toast('Статистиката и историята са заключени.'); },
   'hist-go': t => {
     const kd = t.dataset.kind;
@@ -4014,7 +4076,7 @@ const H = {
     const k = t.dataset.k, e0 = S.events[R.e]; if (!e0 || !e0.people || !e0.people[k]) return;
     if (!canEditPerson(e0.people[k], e0)) return noRight();
     const p = e0.people[k];
-    const doIt = () => { const e = clone(S.events[R.e]); if (!e || !e.people) return; delete e.people[k]; put('events', R.e, e); render(); toast(`${p.name} е премахнат от списъка.`); };
+    const doIt = () => { const e = clone(S.events[R.e]); if (!e || !e.people) return; delete e.people[k]; put('events', R.e, e); render(); const gn = p.mid ? Object.values(e.people).filter(x => x && x.hostMid === p.mid).length : 0; toast(`${p.name} е премахнат от списъка.${gn ? ` Добавените гости остават в списъка: ${gn}.` : ''}`); };
     if (evPaidAny(p)) confirmSheet('Премахване от събитието', `${p.name} вече е платил${pDone(e0, p) ? '' : ' част от сумата'}. Да бъде ли премахнат от списъка? Плащането също ще се изтрие.`, 'Премахни', doIt);
     else doIt();
   },
@@ -4091,6 +4153,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.matches('select[data-fl]')) { FL[t.dataset.k][t.dataset.fl] = t.value; t.blur(); render(); return; }
   if (t.matches('select[data-hf]')) { HF[t.dataset.hf] = t.value; t.blur(); render(); }
   if (t.name === 'type' && t.form && t.form.dataset.form === 'event') {
     t.form.querySelector('.ev-simple').hidden = t.value === 'banquet' || t.value === 'shop';
@@ -4152,16 +4215,13 @@ document.addEventListener('input', e => {
     const inp = document.querySelector('.hist-q'); if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch (er) {} }
     return;
   }
-  if (e.target.matches('.d-q')) {
-    DR.q = e.target.value; const q = normName(DR.q); let n = 0;
-    document.querySelectorAll('.d-dances li').forEach(li => { li.hidden = !li.dataset.name.includes(q); if (!li.hidden) n++; });
-    document.querySelector('.d-dances').hidden = !n; document.querySelector('.lib-none').hidden = n > 0;
-    return;
-  }
-  if (e.target.matches('.lib-q')) {
-    const q = normName(e.target.value); let n = 0;
-    document.querySelectorAll('.tbl.lib tbody tr').forEach(tr => { const hit = !q || tr.dataset.name.includes(q); tr.hidden = !hit; if (hit) n++; });
-    const none = document.querySelector('.lib-none'); if (none) none.hidden = n > 0;
+  if (e.target.matches('[data-flq]')) {
+    const k = e.target.dataset.flq; FL[k].q = e.target.value;
+    const q = normName(FL[k].q), its = [...document.querySelectorAll('.fl-i')]; let n = 0;
+    its.forEach(el => { el.hidden = !!q && !el.dataset.name.includes(q); if (!el.hidden) n++; });
+    const box = document.querySelector('.fl-box'), none = document.querySelector('.lib-none'), inf = document.querySelector('.fl-info'), cnt = document.querySelector('.fl-n');
+    if (box) box.hidden = !n; if (none) none.hidden = n > 0;
+    if (inf) inf.hidden = !flOn(FL[k]); if (cnt) cnt.textContent = cnt.textContent.replace(/\d+/, n);
     return;
   }
   if (e.target.matches('.fam-q')) {
@@ -4344,11 +4404,13 @@ function loadDancer(quiet){
     }
     applyDH(data);
     try { localStorage.setItem(DCACHE, JSON.stringify({ at: DH.at, d: data })); } catch (e) {}
-    if (AUTH === 'dancer') { if (!$sheet.hidden && $sheet.querySelector('[data-form="djoin"]')) { /* не прекъсва отворен формуляр */ } else softRender(); }
+    if (AUTH === 'dancer') { if (!$sheet.hidden && $sheet.querySelector('[data-form="djoin"],[data-form="dguest"]')) { /* не прекъсва отворен формуляр */ } else softRender(); }
   })().finally(() => { dLoading = null; });
 }
 const dMe = () => DH && DH.mid ? mem(DH.mid) : null;
 const dPerson = e => (DH && e && e.people && e.people[DH.mid]) || null;
+/* Гостите, които танцьорът сам е добавил към събитие. Премахва ги само ръководител. */
+const dGuests = e => DH && e ? Object.entries(e.people || {}).filter(([, p]) => p && p.hostMid === DH.mid).map(([key, p]) => ({ key, ...p })).sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0)) : [];
 const fmtAt = t => { const d = new Date(t); return `${fmtNum(dkey(d))}, ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 /* Какво дължи танцьорът: неплатени посещения и неплатени части от събития. */
 function dDues(){
@@ -4359,6 +4421,7 @@ function dDues(){
     out.push({ kind:'visit', date:a.date, what:`Посещение${g ? ', ' + g.name : ''}`, amt: visitPrice(m, g) });
   }
   for (const [eid, e] of Object.entries(S.events)) {
+    for (const q of dGuests(e)) for (const x of pParts(e, q)) if (!x.paid && x.amt > 0) out.push({ kind:'event', date:e.date, what:`${e.name}, гост ${q.name}`, amt:x.amt, e:eid });
     const p = dPerson(e); if (!p) continue;
     for (const x of pParts(e, p)) if (!x.paid && x.amt > 0) out.push({ kind:'event', date:e.date, what: e.name + (x.k ? `, ${x.q} × ${x.name}` : pMenu(e, p) ? `, ${x.name}` : ''), amt:x.amt, e:eid });
   }
@@ -4402,7 +4465,7 @@ function vDHome(m){
   return h;
 }
 function dEventRow(e){
-  const p = dPerson(e), done = p && pDone(e, p);
+  const p = dPerson(e), done = p && [p, ...dGuests(e)].every(q => pDone(e, q));
   const chip = p ? (done ? '<span class="chipx ok">Записан/а, платено</span>' : '<span class="chipx card">Записан/а</span>') : e.signup ? '<span class="chipx">Записване</span>' : '';
   return `<li><button type="button" class="dprow" data-act="dnav" data-to="devents"><span class="dmain"><b>${esc(e.name)}</b><small>${esc(evWhen(e))}</small></span>${chip}</button></li>`;
 }
@@ -4468,7 +4531,29 @@ function dEventCard(e, past){
   else if (open && p && !paidAny) h += `${menusOf(e) || itemsOf(e).length ? `<div class="actions"><span class="sp"></span><button type="button" class="btn joined" data-act="d-join" data-e="${esc(e.id)}">Промени</button></div>` : ''}<p class="hint" style="margin:10px 0 0">Записан/а си. За отписване се обърни към ръководителя.</p>`;
   else if (!past && p && paidAny) h += '<p class="hint" style="margin:0">Имаш плащане за това събитие. За промяна или отписване се обърни към ръководителя.</p>';
   else if (!past && !p && !e.signup) h += '<p class="hint" style="margin:0">Записването е при ръководителя.</p>';
+  const gs = dGuests(e), canG = open && !!p && evType(e) !== 'shop';
+  if (gs.length || canG) {
+    h += `<div class="d-guests">${gs.length ? `<h4>Твоите гости: ${gs.length}</h4>` : ''}${gs.map(q => { const x = pParts(e, q)[0] || { amt:0, paid:false, name:'' };
+      return `<div class="part"><span><b>${esc(q.name)}</b><small>${esc([pMenu(e, q) ? x.name : '', x.amt ? fmtMoney(x.amt) : ''].filter(Boolean).join(' · '))}</small>${canG && !evPaidAny(q) ? `<button type="button" class="linkish" data-act="d-guest" data-e="${esc(e.id)}" data-g="${esc(q.key)}">Промени</button>` : ''}</span><span class="chipx ${x.paid ? 'ok' : x.amt ? 'due' : ''}">${x.paid ? 'Платено' : x.amt ? 'Неплатено' : 'Безплатно'}</span></div>`; }).join('')}`;
+    const all = (p ? [p] : []).concat(gs), tot = r2(all.reduce((a, q) => a + pTotal(e, q), 0)), got = r2(all.reduce((a, q) => a + pGot(e, q), 0));
+    if (gs.length && tot > 0) h += `<p style="margin:0 0 10px"><b>${got >= tot ? 'Общо с гостите: всичко е платено.' : `Общо с гостите: ${got > 0 ? `платено ${fmtMoney(got)} от ${fmtMoney(tot)}` : `дължиш ${fmtMoney(tot)}`}.`}</b></p>`;
+    if (canG && gs.length < 10) h += `<button type="button" class="btn ghost" data-act="d-guest" data-e="${esc(e.id)}">+ Добави гост</button>`;
+    if (gs.length) h += '<p class="hint" style="margin:10px 0 0">Премахване на гост става само през ръководителя.</p>';
+    h += '</div>';
+  }
   return h + '</article>';
+}
+function dGuestSheet(eid, key){
+  const e = S.events[eid]; if (!e) return;
+  const q = key ? dGuests(e).find(x => x.key === key) : null; if (key && !q) return;
+  const ms = menusOf(e), cur = q && ms ? pMenu(e, q) : null;
+  openSheet(`<h2>${q ? 'Промяна на гост' : 'Добави гост'}</h2><p class="sub">${esc(e.name)}, ${esc(evWhen(e))}</p><form data-form="dguest" data-id="${esc(eid)}" data-g="${esc(key || '')}" novalidate>
+    <label class="field"><span>Име и фамилия на госта</span><input name="name" maxlength="60" autocomplete="off" value="${esc(q ? q.name : '')}"></label>
+    ${ms ? `<fieldset class="field"><legend>Меню за госта</legend>${ms.map(x => `<label class="chk"><input type="radio" name="menu" value="${esc(x.id)}" ${cur && cur.id === x.id ? 'checked' : ''}>${esc(x.name)} · ${fmtMoney(r2((Number(x.fee) || 0) + evAdd(e)))}</label>`).join('')}</fieldset>`
+      : `<p>${pFee(e, q || {}) > 0 ? `Такса за госта: <b>${fmtMoney(pFee(e, q || {}))}</b>` : 'Участието е без такса.'}</p>`}
+    ${q ? '' : '<p class="hint">Сумата за госта се добавя към твоята. След като го добавиш, премахването става само през ръководителя.</p>'}
+    <p class="form-err" role="alert" hidden></p>
+    <div class="actions"><span class="sp"></span><button type="button" class="btn ghost" data-act="close">Отказ</button><button type="submit" class="btn primary">${q ? 'Запази' : 'Добави'}</button></div></form>`);
 }
 function vDEvents(m){
   const k = todayKey(), all = Object.entries(S.events).map(([id, e]) => ({ id, ...e })).filter(e => eventVisible(e) && isKey(e.date));
@@ -4483,10 +4568,10 @@ function vDDances(m){
   const g = S.groups[m.groupId], ds = g ? dancesOf(m.groupId) : [];
   let h = `<section class="page-head"><h1>Хора</h1></section><p class="d-sub">${g ? `Хората на група „${esc(g.name)}“. Натисни хоро, за да пуснеш песента му.` : ''}</p>`;
   if (!ds.length) return h + '<div class="empty"><h2>Още няма хора</h2><p>Ръководителят ще добави хората на групата.</p></div>';
-  const q = normName(DR.q || ''), key = dn => libKeyText({ ...(libOf(dn) || {}), name: dn.name }), hits = ds.filter(dn => key(dn).includes(q)).length;
-  h += `<input type="search" class="lib-q d-q" placeholder="Търси хоро, област или размер…" autocomplete="off" enterkeyhint="search" aria-label="Търси хоро, област или размер" value="${esc(DR.q || '')}"><p class="lib-none muted" ${hits ? 'hidden' : ''}>Няма такова хоро.</p>`;
-  return h + `<ul class="dlist d-dances" ${hits ? '' : 'hidden'}>${ds.map(dn => { const n = songsOf(libOf(dn) || dn).length;
-    return `<li data-name="${esc(key(dn))}" ${key(dn).includes(q) ? '' : 'hidden'}><button type="button" class="dprow" data-act="dplay" data-x="${esc(dn.id)}"><span class="dmain"><b>${esc(dn.name)}</b>${libInfo(libOf(dn)) ? `<small>${esc(libInfo(libOf(dn)))}</small>` : ''}</span><span class="chipx${n ? ' card' : ''}">${n ? (n === 1 ? '1 песен' : n + ' песни') : 'без песен'}</span></button></li>`; }).join('')}</ul>`;
+  const rows = ds.map(dn => ({ x: dn, name: dn.name, info: libOf(dn) || dn, last: '' })), shown = flApply('dan', rows), any = shown.some(r => flHit('dan', r));
+  h += flBar('dan', rows, shown);
+  return h + `<ul class="dlist d-dances fl-box" ${any ? '' : 'hidden'}>${shown.map(r => { const dn = r.x, n = songsOf(r.info).length;
+    return `<li class="fl-i" ${flAttr('dan', r)}><button type="button" class="dprow" data-act="dplay" data-x="${esc(dn.id)}"><span class="dmain"><b>${esc(dn.name)}</b>${libInfo(r.info) ? `<small>${esc(libInfo(r.info))}</small>` : ''}</span><span class="chipx${n ? ' card' : ''}">${n ? (n === 1 ? '1 песен' : n + ' песни') : 'без песен'}</span></button></li>`; }).join('')}</ul>`;
 }
 function dJoinSheet(eid){
   const e = S.events[eid]; if (!e) return;
@@ -4501,7 +4586,7 @@ function dJoinSheet(eid){
     <div class="actions"><span class="sp"></span><button type="button" class="btn ghost" data-act="close">Отказ</button><button type="submit" class="btn primary">${dPerson(e) ? 'Запази' : 'Запиши ме'}</button></div></form>`;
   openSheet(h);
 }
-const joinErr = er => { const m = String((er && er.message) || ''); return /signup_closed/.test(m) ? 'Записването за това събитие е затворено.' : /past_event/.test(m) ? 'Събитието вече е минало.'
+const joinErr = er => { const m = String((er && er.message) || ''); return /dup_guest/.test(m) ? 'Вече имаш гост с това име за събитието.' : /too_many/.test(m) ? 'Можеш да добавиш до 10 гости. За повече се обърни към ръководителя.' : /not_joined/.test(m) ? 'Първо се запиши ти, после добави гости.' : /bad_name/.test(m) ? 'Напиши името на госта.' : /no_menu/.test(m) ? 'Избери меню за госта.' : /signup_closed/.test(m) ? 'Записването за това събитие е затворено.' : /past_event/.test(m) ? 'Събитието вече е минало.'
   : /already_paid/.test(m) ? 'Имаш плащане за това събитие. За промяна се обърни към ръководителя.' : /no_items/.test(m) ? 'Избери поне един артикул.' : /fetch|network/i.test(m) ? 'Няма връзка. Опитай пак.' : 'Не стана. Опитай пак след малко.'; };
 function dancerProfileSheet(){
   const m = dMe(), g = m && S.groups[m.groupId];
